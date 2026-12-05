@@ -7,7 +7,7 @@
  * Set EMAIL_PROVIDER=resend|smtp to force a provider; otherwise SMTP wins if
  * SMTP_HOST is set, else Resend if RESEND_API_KEY is set.
  */
-export const DEFAULT_STAFF_NOTIFICATION_EMAIL = "v.tran64@yahoo.com.uk";
+export const DEFAULT_STAFF_NOTIFICATION_EMAIL = "Phovagrill@gmail.com";
 
 export type EmailProvider = "resend" | "smtp" | "none";
 
