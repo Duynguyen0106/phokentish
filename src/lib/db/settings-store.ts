@@ -1,0 +1,214 @@
+import { promises as fs } from "fs";
+import path from "path";
+import { getDataDir, isCloudflareRuntime } from "./data-dir";
+import { locations } from "../data/locations";
+import {
+  createServerClient,
+  isSupabaseConfigured,
+} from "../supabase/client";
+import type { Location, LocationSlug } from "../types";
+
+function sanitizeLocationSettings(
+  input: Partial<LocationSettings> | undefined,
+  fallback: LocationSettings,
+): LocationSettings {
+  const interval = Number(input?.slotIntervalMinutes);
+  const covers = Number(input?.maxCoversPerSlot);
+  const party = Number(input?.maxPartySize);
+  return {
+    openTime: input?.openTime?.trim() || fallback.openTime,
+    closeTime: input?.closeTime?.trim() || fallback.closeTime,
+    slotIntervalMinutes:
+      Number.isFinite(interval) && interval > 0 ? Math.floor(interval) : fallback.slotIntervalMinutes,
+    maxCoversPerSlot:
+      Number.isFinite(covers) && covers > 0 ? Math.floor(covers) : fallback.maxCoversPerSlot,
+    maxPartySize:
+      Number.isFinite(party) && party > 0 ? Math.floor(party) : fallback.maxPartySize,
+  };
+}
+
+export interface LocationSettings {
+  openTime: string;
+  closeTime: string;
+  slotIntervalMinutes: number;
+  maxCoversPerSlot: number;
+  maxPartySize: number;
+}
+
+export interface SiteFeatures {
+  menuAssistantEnabled: boolean;
+}
+
+export interface SiteSettings {
+  locations: Record<LocationSlug, LocationSettings>;
+  features: SiteFeatures;
+}
+
+function defaultFeatures(): SiteFeatures {
+  return { menuAssistantEnabled: true };
+}
+
+function settingsFile(): string {
+  return path.join(getDataDir(), "site-settings.json");
+}
+
+let cache: SiteSettings | null = null;
+
+function defaultsFromCode(): SiteSettings {
+  return {
+    features: defaultFeatures(),
+    locations: Object.fromEntries(
+      locations.map((loc) => [
+        loc.slug,
+        {
+          openTime: loc.openTime,
+          closeTime: loc.closeTime,
+          slotIntervalMinutes: loc.slotIntervalMinutes,
+          maxCoversPerSlot: loc.maxCoversPerSlot,
+          maxPartySize: 12,
+        },
+      ]),
+    ) as Record<LocationSlug, LocationSettings>,
+  };
+}
+
+async function readLocal(): Promise<SiteSettings | null> {
+  try {
+    const raw = await fs.readFile(settingsFile(), "utf-8");
+    return JSON.parse(raw) as SiteSettings;
+  } catch {
+    return null;
+  }
+}
+
+async function writeLocal(settings: SiteSettings): Promise<void> {
+  cache = settings;
+  const dataDir = getDataDir();
+  await fs.mkdir(dataDir, { recursive: true });
+  await fs.writeFile(settingsFile(), JSON.stringify(settings, null, 2));
+}
+
+async function readSupabase(): Promise<SiteSettings | null> {
+  const supabase = createServerClient();
+  const { data, error } = await supabase
+    .from("site_settings")
+    .select("data")
+    .eq("id", "default")
+    .maybeSingle();
+
+  if (error) {
+    if (error.message.includes("site_settings") || error.code === "PGRST205") {
+      return null;
+    }
+    throw new Error(error.message);
+  }
+
+  return (data?.data as SiteSettings) ?? null;
+}
+
+async function writeSupabase(settings: SiteSettings): Promise<void> {
+  const supabase = createServerClient();
+  const { error } = await supabase.from("site_settings").upsert({
+    id: "default",
+    data: settings,
+    updated_at: new Date().toISOString(),
+  });
+
+  if (error) {
+    if (error.message.includes("site_settings") || error.code === "PGRST205") {
+      await writeLocal(settings);
+      return;
+    }
+    throw new Error(error.message);
+  }
+}
+
+export async function getSiteSettings(): Promise<SiteSettings> {
+  if (cache) return cache;
+
+  const base = defaultsFromCode();
+  let stored: SiteSettings | null = null;
+
+  if (isSupabaseConfigured()) {
+    stored = await readSupabase();
+  } else if (!isCloudflareRuntime()) {
+    // Cloudflare /tmp settings are ephemeral and can poison availability
+    // (e.g. slotIntervalMinutes=0 → hung requests / empty slots).
+    stored = await readLocal();
+  }
+
+  if (!stored) {
+    cache = base;
+    return base;
+  }
+
+  cache = {
+    features: {
+      ...base.features,
+      ...(stored.features ?? {}),
+    },
+    locations: {
+      "kentish-town": sanitizeLocationSettings(
+        stored.locations?.["kentish-town"],
+        base.locations["kentish-town"],
+      ),
+    },
+  };
+  return cache;
+}
+
+export async function isMenuAssistantEnabled(): Promise<boolean> {
+  const settings = await getSiteSettings();
+  return settings.features.menuAssistantEnabled;
+}
+
+export async function saveSiteSettings(input: {
+  locations?: Partial<Record<LocationSlug, Partial<LocationSettings>>>;
+  features?: Partial<SiteFeatures>;
+}): Promise<SiteSettings> {
+  const base = defaultsFromCode();
+  const current = await getSiteSettings();
+
+  if (input.features) {
+    current.features = { ...current.features, ...input.features };
+  }
+
+  if (input.locations) {
+    for (const slug of ["kentish-town"] as const) {
+      if (input.locations[slug]) {
+        current.locations[slug] = sanitizeLocationSettings(
+          {
+            ...current.locations[slug],
+            ...input.locations[slug],
+          },
+          base.locations[slug],
+        );
+      }
+    }
+  }
+
+  cache = current;
+  if (isSupabaseConfigured()) {
+    await writeSupabase(current);
+  } else if (!isCloudflareRuntime()) {
+    await writeLocal(current);
+  }
+  return current;
+}
+
+export async function getResolvedLocation(slug: LocationSlug): Promise<Location> {
+  const base = locations.find((l) => l.slug === slug)!;
+  const settings = await getSiteSettings();
+  const override = sanitizeLocationSettings(settings.locations[slug], {
+    openTime: base.openTime,
+    closeTime: base.closeTime,
+    slotIntervalMinutes: base.slotIntervalMinutes,
+    maxCoversPerSlot: base.maxCoversPerSlot,
+    maxPartySize: 12,
+  });
+  return { ...base, ...override };
+}
+
+export async function getResolvedLocations(): Promise<Location[]> {
+  return [await getResolvedLocation("kentish-town")];
+}
