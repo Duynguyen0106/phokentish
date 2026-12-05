@@ -1,11 +1,16 @@
 "use client";
 
-import { format, addDays } from "date-fns";
+import { format } from "date-fns";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { BookingStepper } from "@/components/booking/BookingStepper";
 import { BookingSummary } from "@/components/booking/BookingSummary";
+import {
+  firstBookableDateString,
+  londonDateString,
+  maxBookableDateString,
+} from "@/lib/bookings/london-date";
 import {
   LOCATION_SLUG,
   MAX_PARTY_SIZE,
@@ -23,6 +28,7 @@ export function BookingForm() {
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
+  const [slotsLoadFailed, setSlotsLoadFailed] = useState(false);
 
   const locationSlug = LOCATION_SLUG;
   const [date, setDate] = useState("");
@@ -36,26 +42,44 @@ export function BookingForm() {
   const [specialRequests, setSpecialRequests] = useState("");
   const [consent, setConsent] = useState(false);
 
+  const [minDate, setMinDate] = useState("");
   const [maxDate, setMaxDate] = useState("");
+  const [londonToday, setLondonToday] = useState("");
 
   useEffect(() => {
-    const today = new Date();
-    setDate((current) => current || format(today, "yyyy-MM-dd"));
-    setMaxDate(format(addDays(today, 30), "yyyy-MM-dd"));
+    const first = firstBookableDateString();
+    const max = maxBookableDateString();
+    setLondonToday(londonDateString());
+    setMinDate(first);
+    setMaxDate(max);
+    setDate((current) => {
+      if (!current) return first;
+      if (current < first) return first;
+      if (current > max) return max;
+      return current;
+    });
   }, []);
 
   const fetchSlots = useCallback(async () => {
     if (!date) return;
     setSlotsLoading(true);
     setError(null);
+    setSlotsLoadFailed(false);
     try {
       const params = new URLSearchParams({
         location: locationSlug,
         date,
         partySize: String(partySize),
       });
-      const res = await fetch(`/api/availability?${params}`);
-      const data = await res.json();
+      const res = await fetch(`/api/availability?${params}`, {
+        cache: "no-store",
+      });
+      let data: { slots?: AvailabilitySlot[]; error?: string } = {};
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error("Failed to load times. Please try again.");
+      }
       if (!res.ok) throw new Error(data.error ?? "Failed to load times");
       const nextSlots = (data.slots ?? []) as AvailabilitySlot[];
       setSlots(nextSlots);
@@ -63,7 +87,17 @@ export function BookingForm() {
         nextSlots.some((s) => s.time === current && s.available) ? current : "",
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load times");
+      setSlots([]);
+      setTime("");
+      setSlotsLoadFailed(true);
+      const message =
+        err instanceof Error ? err.message : "Failed to load times";
+      // Safari often reports network failures as "Load failed".
+      setError(
+        /load failed/i.test(message)
+          ? "Could not load available times. Please try again."
+          : message,
+      );
     } finally {
       setSlotsLoading(false);
     }
@@ -156,9 +190,15 @@ export function BookingForm() {
                 <input
                   type="date"
                   value={date}
-                  min={format(new Date(), "yyyy-MM-dd")}
-                  max={maxDate}
-                  onChange={(e) => setDate(e.target.value)}
+                  min={minDate || undefined}
+                  max={maxDate || undefined}
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    setTime("");
+                    setSlots([]);
+                    setError(null);
+                    setSlotsLoadFailed(false);
+                  }}
                   className="luxury-input luxury-input-date mt-3"
                   required
                 />
@@ -224,11 +264,22 @@ export function BookingForm() {
                 <span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-gold/30 border-t-gold" />
                 Checking availability…
               </div>
+            ) : slotsLoadFailed ? (
+              <div className="space-y-4 rounded border border-gold/20 bg-surface-alt px-5 py-4">
+                <p className="text-muted">
+                  Availability could not be loaded for this date.
+                </p>
+                <Button type="button" variant="outline" onClick={() => void fetchSlots()}>
+                  Try again
+                </Button>
+              </div>
             ) : availableSlots.length === 0 ? (
               <p className="rounded border border-gold/20 bg-surface-alt px-5 py-4 text-muted">
-                {date === format(new Date(), "yyyy-MM-dd")
-                  ? `No times available at least ${MIN_LEAD_MINUTES / 60} hours from now. Try a later time today, another day, or call ${location.phone}.`
-                  : "No tables available for this date. Please try another day."}
+                {date === londonToday
+                  ? `No times available at least ${MIN_LEAD_MINUTES / 60} hours from now. Try another day, or call ${location.phone}.`
+                  : slots.length === 0
+                    ? `This date is outside our online booking window. Choose a day within the next 30 days, or call ${location.phone}.`
+                    : `No tables left online for this date. Please try another day, or call ${location.phone}.`}
               </p>
             ) : (
               <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 lg:grid-cols-4">

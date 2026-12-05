@@ -1,12 +1,31 @@
 import { promises as fs } from "fs";
 import path from "path";
-import { getDataDir } from "./data-dir";
+import { getDataDir, isCloudflareRuntime } from "./data-dir";
 import { locations } from "../data/locations";
 import {
   createServerClient,
   isSupabaseConfigured,
 } from "../supabase/client";
 import type { Location, LocationSlug } from "../types";
+
+function sanitizeLocationSettings(
+  input: Partial<LocationSettings> | undefined,
+  fallback: LocationSettings,
+): LocationSettings {
+  const interval = Number(input?.slotIntervalMinutes);
+  const covers = Number(input?.maxCoversPerSlot);
+  const party = Number(input?.maxPartySize);
+  return {
+    openTime: input?.openTime?.trim() || fallback.openTime,
+    closeTime: input?.closeTime?.trim() || fallback.closeTime,
+    slotIntervalMinutes:
+      Number.isFinite(interval) && interval > 0 ? Math.floor(interval) : fallback.slotIntervalMinutes,
+    maxCoversPerSlot:
+      Number.isFinite(covers) && covers > 0 ? Math.floor(covers) : fallback.maxCoversPerSlot,
+    maxPartySize:
+      Number.isFinite(party) && party > 0 ? Math.floor(party) : fallback.maxPartySize,
+  };
+}
 
 export interface LocationSettings {
   openTime: string;
@@ -112,7 +131,9 @@ export async function getSiteSettings(): Promise<SiteSettings> {
 
   if (isSupabaseConfigured()) {
     stored = await readSupabase();
-  } else {
+  } else if (!isCloudflareRuntime()) {
+    // Cloudflare /tmp settings are ephemeral and can poison availability
+    // (e.g. slotIntervalMinutes=0 → hung requests / empty slots).
     stored = await readLocal();
   }
 
@@ -127,10 +148,10 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       ...(stored.features ?? {}),
     },
     locations: {
-      "kentish-town": {
-        ...base.locations["kentish-town"],
-        ...stored.locations["kentish-town"],
-      },
+      "kentish-town": sanitizeLocationSettings(
+        stored.locations?.["kentish-town"],
+        base.locations["kentish-town"],
+      ),
     },
   };
   return cache;
@@ -145,6 +166,7 @@ export async function saveSiteSettings(input: {
   locations?: Partial<Record<LocationSlug, Partial<LocationSettings>>>;
   features?: Partial<SiteFeatures>;
 }): Promise<SiteSettings> {
+  const base = defaultsFromCode();
   const current = await getSiteSettings();
 
   if (input.features) {
@@ -154,10 +176,13 @@ export async function saveSiteSettings(input: {
   if (input.locations) {
     for (const slug of ["kentish-town"] as const) {
       if (input.locations[slug]) {
-        current.locations[slug] = {
-          ...current.locations[slug],
-          ...input.locations[slug],
-        };
+        current.locations[slug] = sanitizeLocationSettings(
+          {
+            ...current.locations[slug],
+            ...input.locations[slug],
+          },
+          base.locations[slug],
+        );
       }
     }
   }
@@ -165,7 +190,7 @@ export async function saveSiteSettings(input: {
   cache = current;
   if (isSupabaseConfigured()) {
     await writeSupabase(current);
-  } else {
+  } else if (!isCloudflareRuntime()) {
     await writeLocal(current);
   }
   return current;
@@ -174,7 +199,13 @@ export async function saveSiteSettings(input: {
 export async function getResolvedLocation(slug: LocationSlug): Promise<Location> {
   const base = locations.find((l) => l.slug === slug)!;
   const settings = await getSiteSettings();
-  const override = settings.locations[slug];
+  const override = sanitizeLocationSettings(settings.locations[slug], {
+    openTime: base.openTime,
+    closeTime: base.closeTime,
+    slotIntervalMinutes: base.slotIntervalMinutes,
+    maxCoversPerSlot: base.maxCoversPerSlot,
+    maxPartySize: 12,
+  });
   return { ...base, ...override };
 }
 

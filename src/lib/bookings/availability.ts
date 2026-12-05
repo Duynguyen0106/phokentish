@@ -1,11 +1,4 @@
-import {
-  addDays,
-  addMinutes,
-  format,
-  isBefore,
-  parse,
-  startOfDay,
-} from "date-fns";
+import { addDays, addMinutes, format, isBefore, parse, startOfDay } from "date-fns";
 import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import {
   MAX_ADVANCE_DAYS,
@@ -34,13 +27,19 @@ export function generateTimeSlots(
   closeTime: string,
   intervalMinutes: number,
 ): string[] {
+  const interval =
+    Number.isFinite(intervalMinutes) && intervalMinutes > 0
+      ? Math.min(Math.floor(intervalMinutes), 180)
+      : 30;
   const slots: string[] = [];
   let current = parseTime(openTime);
   const end = parseTime(closeTime);
+  // Hard cap prevents runaway loops from bad admin settings.
+  const maxSlots = 96;
 
-  while (isBefore(current, end)) {
+  while (isBefore(current, end) && slots.length < maxSlots) {
     slots.push(formatTime(current));
-    current = addMinutes(current, intervalMinutes);
+    current = addMinutes(current, interval);
   }
 
   return slots;
@@ -92,21 +91,34 @@ export async function getAvailability(
   date: string,
   partySize: number,
 ): Promise<AvailabilitySlot[]> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+
+  const guests =
+    Number.isFinite(partySize) && partySize > 0 ? Math.floor(partySize) : 2;
+
   const location = await getResolvedLocation(locationSlug);
+  const interval =
+    Number.isFinite(location.slotIntervalMinutes) &&
+    location.slotIntervalMinutes > 0
+      ? location.slotIntervalMinutes
+      : 30;
+  const maxCovers =
+    Number.isFinite(location.maxCoversPerSlot) && location.maxCoversPerSlot > 0
+      ? location.maxCoversPerSlot
+      : 20;
 
-  const selectedDate = startOfDay(parse(date, "yyyy-MM-dd", new Date()));
-  const today = londonToday();
-  const maxDate = addDays(today, MAX_ADVANCE_DAYS);
-
-  if (selectedDate < today || selectedDate > maxDate) {
+  // Compare calendar strings in London to avoid Worker TZ edge cases.
+  const todayStr = format(londonToday(), "yyyy-MM-dd");
+  const maxDateStr = format(addDays(londonToday(), MAX_ADVANCE_DAYS), "yyyy-MM-dd");
+  if (date < todayStr || date > maxDateStr) {
     return [];
   }
 
   const allSlots = slotsForDate(
     date,
-    location.slotIntervalMinutes,
-    location.openTime,
-    location.closeTime,
+    interval,
+    location.openTime || "12:00",
+    location.closeTime || "21:30",
   );
 
   if (await isDateBlackout(locationSlug, date)) {
@@ -138,11 +150,11 @@ export async function getAvailability(
         ? (byTime.get(time) ?? [])
         : await getBookingsForSlot(locationSlug, date, time);
       const usedCovers = existing.reduce((sum, b) => sum + b.partySize, 0);
-      const remainingCovers = location.maxCoversPerSlot - usedCovers;
+      const remainingCovers = maxCovers - usedCovers;
 
       return {
         time,
-        available: remainingCovers >= partySize,
+        available: remainingCovers >= guests,
         remainingCovers: Math.max(0, remainingCovers),
       };
     }),
