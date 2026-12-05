@@ -13,8 +13,10 @@ import {
 } from "../constants";
 import { getResolvedLocation } from "../db/settings-store";
 import { isDateBlackout } from "../db/blackout-store";
+import { getD1 } from "../db/d1";
+import * as d1 from "../db/d1-store";
 import { getBookingsForSlot } from "../db/store";
-import type { AvailabilitySlot, LocationSlug } from "../types";
+import type { AvailabilitySlot, Booking, LocationSlug } from "../types";
 import { getServiceWindowsForDate } from "./service-windows";
 
 const VENUE_TZ = "Europe/London";
@@ -68,6 +70,23 @@ function londonSlotInstant(date: string, time: string): Date {
   return fromZonedTime(`${date}T${time}:00`, VENUE_TZ);
 }
 
+async function bookingsByTimeForDate(
+  locationSlug: LocationSlug,
+  date: string,
+): Promise<{ map: Map<string, Booking[]>; batched: boolean }> {
+  const map = new Map<string, Booking[]>();
+  const db = await getD1();
+  if (!db) return { map, batched: false };
+
+  const bookings = await d1.d1GetBookingsForDate(db, locationSlug, date);
+  for (const booking of bookings) {
+    const list = map.get(booking.time) ?? [];
+    list.push(booking);
+    map.set(booking.time, list);
+  }
+  return { map, batched: true };
+}
+
 export async function getAvailability(
   locationSlug: LocationSlug,
   date: string,
@@ -100,6 +119,10 @@ export async function getAvailability(
 
   const now = new Date();
   const minBookingTime = addMinutes(now, MIN_LEAD_MINUTES);
+  const { map: byTime, batched } = await bookingsByTimeForDate(
+    locationSlug,
+    date,
+  );
 
   const availability = await Promise.all(
     allSlots.map(async (time) => {
@@ -111,7 +134,9 @@ export async function getAvailability(
         };
       }
 
-      const existing = await getBookingsForSlot(locationSlug, date, time);
+      const existing = batched
+        ? (byTime.get(time) ?? [])
+        : await getBookingsForSlot(locationSlug, date, time);
       const usedCovers = existing.reduce((sum, b) => sum + b.partySize, 0);
       const remainingCovers = location.maxCoversPerSlot - usedCovers;
 
@@ -135,4 +160,27 @@ export async function isSlotAvailable(
   const slots = await getAvailability(locationSlug, date, partySize);
   const slot = slots.find((s) => s.time === time);
   return slot?.available ?? false;
+}
+
+/** After insert: ensure the slot is not over capacity; undo if raced. */
+export async function enforceSlotCapacityOrRollback(
+  booking: Booking,
+): Promise<boolean> {
+  const location = await getResolvedLocation(booking.locationSlug);
+  const existing = await getBookingsForSlot(
+    booking.locationSlug,
+    booking.date,
+    booking.time,
+  );
+  const usedCovers = existing.reduce((sum, b) => sum + b.partySize, 0);
+  if (usedCovers <= location.maxCoversPerSlot) return true;
+
+  const db = await getD1();
+  if (db) {
+    await d1.d1DeleteBooking(db, booking.id);
+  } else {
+    const { updateBooking } = await import("../db/store");
+    await updateBooking(booking.id, { status: "cancelled" });
+  }
+  return false;
 }

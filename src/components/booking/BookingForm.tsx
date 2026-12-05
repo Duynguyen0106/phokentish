@@ -1,7 +1,7 @@
 "use client";
 
 import { format, addDays } from "date-fns";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { BookingStepper } from "@/components/booking/BookingStepper";
@@ -73,8 +73,12 @@ export function BookingForm() {
     if (step >= 2) void fetchSlots();
   }, [step, fetchSlots]);
 
+  const submittingRef = useRef(false);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current || loading) return;
+    submittingRef.current = true;
     setLoading(true);
     setError(null);
 
@@ -101,8 +105,8 @@ export function BookingForm() {
 
       router.push(`/book/confirmation?ref=${data.referenceCode}`);
     } catch (err) {
+      submittingRef.current = false;
       setError(err instanceof Error ? err.message : "Booking failed");
-    } finally {
       setLoading(false);
     }
   }

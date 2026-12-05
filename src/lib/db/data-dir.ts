@@ -29,3 +29,14 @@ export function isServerlessRuntime(): boolean {
       process.env.CLOUDFLARE_ENV,
   );
 }
+
+/** True when running inside Cloudflare Workers / OpenNext. */
+export function isCloudflareRuntime(): boolean {
+  return Boolean(
+    process.env.CF_PAGES ||
+      process.env.CLOUDFLARE_ENV ||
+      process.env.NEXT_PUBLIC_SITE_URL?.includes("workers.dev") ||
+      typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !==
+        "undefined",
+  );
+}

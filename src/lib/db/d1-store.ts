@@ -92,10 +92,10 @@ export async function d1FindOrCreateCustomer(
   input: { name: string; email: string; phone: string },
 ): Promise<Customer> {
   const email = input.email.trim().toLowerCase();
-  const phone = input.phone.trim();
+  const phone = input.phone.replace(/\s/g, "").trim();
   const existing = await db
     .prepare(
-      `SELECT * FROM customers WHERE lower(email) = ? OR phone = ? LIMIT 1`,
+      `SELECT * FROM customers WHERE lower(email) = ? OR replace(phone, ' ', '') = ? LIMIT 1`,
     )
     .bind(email, phone)
     .first<CustomerRow>();
@@ -151,6 +151,26 @@ export async function d1GetBookingsForSlot(
     .bind(locationSlug, date, time)
     .all<BookingRow>();
   return (results ?? []).map(mapBooking);
+}
+
+export async function d1GetBookingsForDate(
+  db: D1Database,
+  locationSlug: string,
+  date: string,
+): Promise<Booking[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM bookings
+       WHERE location_slug = ? AND booking_date = ?
+         AND status != 'cancelled'`,
+    )
+    .bind(locationSlug, date)
+    .all<BookingRow>();
+  return (results ?? []).map(mapBooking);
+}
+
+export async function d1DeleteBooking(db: D1Database, id: string): Promise<void> {
+  await db.prepare(`DELETE FROM bookings WHERE id = ?`).bind(id).run();
 }
 
 export async function d1CreateBooking(

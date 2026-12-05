@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isSlotAvailable } from "@/lib/bookings/availability";
+import {
+  enforceSlotCapacityOrRollback,
+  isSlotAvailable,
+} from "@/lib/bookings/availability";
 import {
   BOOKING_RECEIPT_COOKIE,
   signBookingReceipt,
@@ -48,6 +51,15 @@ export async function POST(request: NextRequest) {
       specialRequests: data.specialRequests,
     });
 
+    // Undo if two requests raced past the soft capacity check.
+    const withinCapacity = await enforceSlotCapacityOrRollback(booking);
+    if (!withinCapacity) {
+      return NextResponse.json(
+        { error: "This time slot is no longer available. Please choose another." },
+        { status: 409 },
+      );
+    }
+
     try {
       await sendBookingConfirmation(booking);
     } catch (notifyError) {
@@ -78,7 +90,12 @@ export async function POST(request: NextRequest) {
     const message =
       error instanceof Error ? error.message : "Failed to create booking";
     return NextResponse.json(
-      { error: message.includes("Supabase") ? bookingPersistenceError() : message },
+      {
+        error:
+          message.includes("Supabase") || message.includes("D1")
+            ? bookingPersistenceError()
+            : message,
+      },
       { status: 500 },
     );
   }

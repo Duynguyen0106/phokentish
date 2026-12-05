@@ -6,7 +6,7 @@ import {
   createServerClient,
   isSupabaseConfigured,
 } from "../supabase/client";
-import { getDataDir } from "./data-dir";
+import { getDataDir, isCloudflareRuntime } from "./data-dir";
 import { getD1 } from "./d1";
 import * as d1 from "./d1-store";
 import type {
@@ -33,6 +33,14 @@ let localStoreCache: LocalStore | null = null;
 
 function useSupabase(): boolean {
   return isSupabaseConfigured();
+}
+
+function requireDurableStoreOrLocal(): void {
+  if (isCloudflareRuntime() && !useSupabase()) {
+    throw new Error(
+      "Cloudflare D1 is unavailable. Bookings cannot use ephemeral local storage in production.",
+    );
+  }
 }
 
 function getSupabase() {
@@ -226,6 +234,7 @@ export async function createBooking(
 ): Promise<Booking> {
   const db = await getD1();
   if (db) return d1.d1CreateBooking(db, input);
+  requireDurableStoreOrLocal();
 
   const customer = await findOrCreateCustomer({
     name: input.name,

@@ -21,7 +21,8 @@ export async function sendBookingConfirmation(
     sendRestaurantNotificationEmail(booking),
   ]);
 
-  if (emailOk || smsOk || restaurantOk) {
+  // Only mark confirmation sent when the guest was actually notified.
+  if (emailOk || smsOk) {
     try {
       await updateBooking(booking.id, {
         confirmationSentAt: new Date().toISOString(),
