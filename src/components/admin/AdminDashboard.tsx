@@ -355,9 +355,7 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
                   <p className="text-xl text-foreground">
                     {search.trim()
                       ? "No bookings match your search"
-                      : bookingsLayout === "week"
-                        ? "No bookings in this week"
-                        : `No bookings on ${format(parse(date, "yyyy-MM-dd", new Date()), "EEE d MMM yyyy")}`}
+                      : `No bookings on ${format(parse(date, "yyyy-MM-dd", new Date()), "EEE d MMM yyyy")}`}
                   </p>
                   <p className="text-base">
                     Bookings are shown for the selected date only. Change the
