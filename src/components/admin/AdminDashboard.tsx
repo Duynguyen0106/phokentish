@@ -75,6 +75,7 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
   }
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [statusFilter, setStatusFilter] = useState<BookingStatus | "">("");
   const [search, setSearch] = useState("");
@@ -89,6 +90,7 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
 
   const fetchBookings = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     const params = new URLSearchParams();
     if (bookingsLayout === "week") {
       const anchor = parse(date, "yyyy-MM-dd", new Date());
@@ -100,10 +102,25 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
       params.set("date", date);
     }
     if (statusFilter) params.set("status", statusFilter);
-    const res = await fetch(`/api/admin/bookings?${params}`);
-    const data = await res.json();
-    if (res.ok) setBookings(data.bookings);
-    setLoading(false);
+    try {
+      const res = await fetch(`/api/admin/bookings?${params}`);
+      const data = await res.json();
+      if (res.status === 401) {
+        window.location.href = "/admin/login";
+        return;
+      }
+      if (!res.ok) {
+        setBookings([]);
+        setLoadError(data.error ?? "Failed to load bookings");
+        return;
+      }
+      setBookings(data.bookings ?? []);
+    } catch {
+      setBookings([]);
+      setLoadError("Failed to load bookings");
+    } finally {
+      setLoading(false);
+    }
   }, [date, statusFilter, bookingsLayout]);
 
   useEffect(() => {
@@ -326,9 +343,26 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
                   onSelect={setSelected}
                   onAnchorChange={setDate}
                 />
+              ) : loadError ? (
+                <div className="luxury-card space-y-4 px-8 py-12 text-center">
+                  <p className="text-xl text-red-200">{loadError}</p>
+                  <Button type="button" variant="outline" onClick={() => void fetchBookings()}>
+                    Try again
+                  </Button>
+                </div>
               ) : filteredBookings.length === 0 ? (
-                <div className="luxury-card px-8 py-16 text-center text-xl text-muted">
-                  No bookings match your filters
+                <div className="luxury-card space-y-3 px-8 py-16 text-center text-muted">
+                  <p className="text-xl text-foreground">
+                    {search.trim()
+                      ? "No bookings match your search"
+                      : bookingsLayout === "week"
+                        ? "No bookings in this week"
+                        : `No bookings on ${format(parse(date, "yyyy-MM-dd", new Date()), "EEE d MMM yyyy")}`}
+                  </p>
+                  <p className="text-base">
+                    Bookings are shown for the selected date only. Change the
+                    date above, or switch to Week, to see other reservations.
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-4">
