@@ -296,7 +296,7 @@ function MenuCategorySection({ category }: { category: MenuCategory }) {
   return (
     <section
       id={`menu-${category.id}`}
-      className="scroll-mt-36 md:scroll-mt-48 luxury-card overflow-hidden"
+      className="scroll-mt-[calc(var(--site-header-height)+5.5rem)] overflow-hidden border-t border-gold/15 pt-8"
     >
       <div className="border-b border-gold/15 bg-surface-alt/40 px-6 py-5 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
