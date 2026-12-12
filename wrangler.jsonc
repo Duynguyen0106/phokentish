@@ -29,7 +29,7 @@
     "binding": "IMAGES"
   },
   "vars": {
-    "NEXT_PUBLIC_SITE_URL": "https://phokentish.duydichdanh.workers.dev"
+    "NEXT_PUBLIC_SITE_URL": "https://phokentishtown.com"
   },
   "triggers": {
     "crons": ["0 9 * * *"]

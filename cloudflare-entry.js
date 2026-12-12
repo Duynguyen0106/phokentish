@@ -16,7 +16,7 @@ export default {
   async scheduled(_controller, env, ctx) {
     const base = (
       env.NEXT_PUBLIC_SITE_URL ||
-      "https://phokentish.duydichdanh.workers.dev"
+      "https://phokentishtown.com"
     ).replace(/\/$/, "");
     const headers = {};
     if (env.CRON_SECRET) {

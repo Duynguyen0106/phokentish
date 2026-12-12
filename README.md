@@ -46,5 +46,6 @@ Without D1, bookings cannot be stored durably on Cloudflare. Local JSON is for `
 - **Address:** 85 Willes Road, Kentish Town, London NW5 3DN
 - **Phone:** 020 7428 9898
 - **Email:** Phovagrill@gmail.com
-- **Live:** https://phokentish.duydichdanh.workers.dev
-- **Admin:** https://phokentish.duydichdanh.workers.dev/admin
+- **Live:** https://phokentishtown.com
+- **Admin:** https://phokentishtown.com/admin
+- **Workers fallback:** https://phokentish.duydichdanh.workers.dev

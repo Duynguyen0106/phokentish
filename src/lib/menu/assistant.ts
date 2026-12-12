@@ -106,7 +106,7 @@ export async function askMenuAssistant(input: {
     if (endpoint.includes("openrouter.ai")) {
       headers["HTTP-Referer"] =
         process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-        "https://phokentish.duydichdanh.workers.dev";
+        "https://phokentishtown.com";
       headers["X-Title"] = "Pho Kentish Menu Helper";
     }
 

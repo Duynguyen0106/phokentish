@@ -14,7 +14,7 @@ interface AdminStatus {
   };
 }
 
-const LIVE_ADMIN_URL = "https://phokentish.duydichdanh.workers.dev/admin";
+const LIVE_ADMIN_URL = "https://phokentishtown.com/admin";
 
 export function AdminHelp() {
   const [open, setOpen] = useState(false);
@@ -91,8 +91,8 @@ export function AdminHelp() {
                 </h4>
                 <ol className="mt-4 list-decimal space-y-2 pl-6 leading-relaxed">
                   <li>
-                    Always use the live Cloudflare admin (
-                    <span className="text-foreground">workers.dev</span>)
+                    Always use the live site admin (
+                    <span className="text-foreground">phokentishtown.com/admin</span>)
                   </li>
                   <li>
                     Open <strong className="text-foreground">Week</strong> or
