@@ -39,7 +39,7 @@ export function getEnvStatus(): EnvStatus {
 
   if (isProd && hasSupabase && !hasSupabaseEnv) {
     warnings.push(
-      "Using embedded Supabase defaults — set NEXT_PUBLIC_SUPABASE_* in Vercel to override.",
+      "Using embedded Supabase defaults — set NEXT_PUBLIC_SUPABASE_* if you still use Supabase.",
     );
   }
   if (isProd && hasSupabase && !hasServiceRole) {
