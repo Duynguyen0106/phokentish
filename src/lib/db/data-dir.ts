@@ -1,20 +1,13 @@
 import path from "path";
 
-/** Writable directory for local JSON fallback (dev / serverless without Supabase). */
+/** Writable directory for local JSON fallback (dev / without D1). */
 export function getDataDir(): string {
   if (process.env.PHO_KENTISH_DATA_DIR) {
     return process.env.PHO_KENTISH_DATA_DIR;
   }
 
-  // Ephemeral serverless runtimes only allow writes under /tmp
-  if (
-    process.env.VERCEL ||
-    process.env.AWS_LAMBDA_FUNCTION_NAME ||
-    process.env.CF_PAGES ||
-    process.env.CLOUDFLARE_ENV ||
-    typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !==
-      "undefined"
-  ) {
+  // Cloudflare Workers (and similar) only allow writes under /tmp
+  if (isCloudflareRuntime()) {
     return path.join("/tmp", "pho-kentish-data");
   }
 
@@ -22,12 +15,7 @@ export function getDataDir(): string {
 }
 
 export function isServerlessRuntime(): boolean {
-  return Boolean(
-    process.env.VERCEL ||
-      process.env.AWS_LAMBDA_FUNCTION_NAME ||
-      process.env.CF_PAGES ||
-      process.env.CLOUDFLARE_ENV,
-  );
+  return isCloudflareRuntime();
 }
 
 /** True when running inside Cloudflare Workers / OpenNext. */

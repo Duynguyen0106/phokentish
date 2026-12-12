@@ -58,7 +58,7 @@ export function getEnvStatus(): EnvStatus {
     isUsingResendTestDomain()
   ) {
     warnings.push(
-      "Resend test domain active — verify phokentish.vercel.app on Resend, or switch to SMTP for guest emails.",
+      "Resend test domain active — verify your domain on Resend, or switch to SMTP for guest emails.",
     );
   }
   if (isProd && !hasSms) {

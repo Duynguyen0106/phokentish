@@ -76,7 +76,7 @@ export async function resendBookingConfirmationEmail(
       skipped: true,
       recipient,
       error:
-        "Guest emails are blocked on Resend test domain. Use SMTP (e.g. Gmail) or verify phokentish.vercel.app on Resend.",
+        "Guest emails are blocked on Resend test domain. Use SMTP (e.g. Gmail) or verify your sending domain on Resend.",
     };
   }
 

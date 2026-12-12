@@ -91,9 +91,8 @@ export function AdminHelp() {
                 </h4>
                 <ol className="mt-4 list-decimal space-y-2 pl-6 leading-relaxed">
                   <li>
-                    Always use the Cloudflare admin (
-                    <span className="text-foreground">workers.dev</span>), not
-                    Vercel
+                    Always use the live Cloudflare admin (
+                    <span className="text-foreground">workers.dev</span>)
                   </li>
                   <li>
                     Open <strong className="text-foreground">Week</strong> or
