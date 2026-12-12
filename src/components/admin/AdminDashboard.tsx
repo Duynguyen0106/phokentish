@@ -86,7 +86,7 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
   const [emailBooking, setEmailBooking] = useState<Booking | null>(null);
   const [bookingsLayout, setBookingsLayout] = useState<
     "list" | "day" | "week"
-  >("list");
+  >("week");
 
   const fetchBookings = useCallback(async () => {
     setLoading(true);
@@ -225,10 +225,11 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 className="font-display text-4xl font-normal text-foreground">
-                Today&apos;s service
+                Bookings
               </h2>
               <p className="mt-2 text-xl text-muted">
-                Manage reservations, seating, and walk-ins
+                Manage reservations, seating, and walk-ins. Defaults to this
+                week — change the date or switch to List for one day.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
