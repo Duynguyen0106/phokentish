@@ -45,7 +45,7 @@ export function ManualBookingForm({ onCreated }: ManualBookingFormProps) {
           partySize,
           seatingPreference,
           name,
-          email: email || "walkin@phokentish.com",
+          email: email || "walkin@phokentishtown.com",
           phone,
           specialRequests: specialRequests || undefined,
           source: "phone",

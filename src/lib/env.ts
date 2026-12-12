@@ -39,7 +39,7 @@ export function getEnvStatus(): EnvStatus {
 
   if (isProd && hasSupabase && !hasSupabaseEnv) {
     warnings.push(
-      "Using embedded Supabase defaults — set NEXT_PUBLIC_SUPABASE_* in Vercel to override.",
+      "Using embedded Supabase defaults — set NEXT_PUBLIC_SUPABASE_* if you still use Supabase.",
     );
   }
   if (isProd && hasSupabase && !hasServiceRole) {
@@ -58,7 +58,7 @@ export function getEnvStatus(): EnvStatus {
     isUsingResendTestDomain()
   ) {
     warnings.push(
-      "Resend test domain active — verify phokentish.vercel.app on Resend, or switch to SMTP for guest emails.",
+      "Resend test domain active — verify your domain on Resend, or switch to SMTP for guest emails.",
     );
   }
   if (isProd && !hasSms) {

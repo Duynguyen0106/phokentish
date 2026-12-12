@@ -6,6 +6,6 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
     },
-    sitemap: "https://phokentish.com/sitemap.xml",
+    sitemap: "https://phokentishtown.com/sitemap.xml",
   };
 }

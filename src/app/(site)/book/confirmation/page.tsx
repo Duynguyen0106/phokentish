@@ -32,7 +32,7 @@ export default async function ConfirmationPage({
     ? await getBookingByReference(params.ref)
     : null;
 
-  // Fallback: signed receipt cookie (covers Vercel /tmp instance mismatch)
+  // Fallback: signed receipt cookie (covers ephemeral store / isolate mismatch)
   if (
     !booking &&
     receipt &&

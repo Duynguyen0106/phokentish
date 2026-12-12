@@ -7,7 +7,7 @@ const LONDON_TZ = "Europe/London";
 
 export type ReminderMode = "daily" | "two_hours";
 
-/** daily = morning-of reminder (Vercel Hobby). two_hours = 2h before (Pro or external cron). */
+/** daily = morning-of reminder (Cloudflare Worker cron). two_hours = 2h before. */
 export function getReminderMode(): ReminderMode {
   return process.env.REMINDER_MODE === "two_hours" ? "two_hours" : "daily";
 }

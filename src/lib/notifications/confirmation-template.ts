@@ -34,7 +34,7 @@ function escapeHtml(value: string): string {
 function siteBaseUrl(): string {
   return (
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
-    "https://phokentish.vercel.app"
+    "https://phokentishtown.com"
   );
 }
 
