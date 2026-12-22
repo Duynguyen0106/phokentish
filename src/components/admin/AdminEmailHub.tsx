@@ -61,30 +61,36 @@ export function AdminEmailHub({
 
   const loadHub = useCallback(async () => {
     setLoading(true);
-    const res = await fetch("/api/admin/email-hub");
-    const data = await res.json();
-    if (res.ok) {
-      setTemplates(data.templates);
-      setCampaigns(data.campaigns);
-      setEmailConfigured(Boolean(data.emailConfigured));
-      if (!initialized.current) {
-        const preferred =
-          data.templates.find(
-            (template: EmailTemplateSample) => template.id === initialTemplateId,
-          ) || data.templates[0];
-        if (preferred) {
-          setTemplateId(preferred.id);
-          setSubject(preferred.subject);
-          setBody(preferred.body);
-          setAudience(initialDate ? "closure" : preferred.defaultAudience);
+    try {
+      const res = await fetch("/api/admin/email-hub");
+      const data = await res.json();
+      if (res.ok) {
+        setTemplates(data.templates);
+        setCampaigns(data.campaigns);
+        setEmailConfigured(Boolean(data.emailConfigured));
+        if (!initialized.current) {
+          const preferred =
+            data.templates.find(
+              (template: EmailTemplateSample) =>
+                template.id === initialTemplateId,
+            ) || data.templates[0];
+          if (preferred) {
+            setTemplateId(preferred.id);
+            setSubject(preferred.subject);
+            setBody(preferred.body);
+            setAudience(initialDate ? "closure" : preferred.defaultAudience);
+          }
+          if (initialReason) setReason(initialReason);
+          initialized.current = true;
         }
-        initialized.current = true;
+      } else {
+        setError(data.error ?? "Could not load email hub");
       }
-    } else {
-      setError(data.error ?? "Could not load email hub");
+    } catch {
+      setError("Could not load email hub");
     }
     setLoading(false);
-  }, [initialDate, initialTemplateId]);
+  }, [initialDate, initialReason, initialTemplateId]);
 
   useEffect(() => {
     loadHub();

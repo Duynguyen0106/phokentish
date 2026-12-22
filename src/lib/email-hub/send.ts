@@ -7,6 +7,7 @@ import { logNotification } from "../db/notification-log-store";
 import {
   claimSend,
   countAudience,
+  countCampaignSends,
   createCampaign,
   getCampaign,
   isMarketingUnsubscribed,
@@ -256,6 +257,23 @@ export async function continueCampaign(
   }
 
   const pending = await listPendingSends(campaignId, EMAIL_HUB_BATCH_SIZE);
+  if (pending.length === 0) {
+    const updatedEmpty = (await refreshCampaignCounts(campaignId)) ?? campaign;
+    const remainingEmpty = Math.max(
+      0,
+      updatedEmpty.totalCount -
+        updatedEmpty.sentCount -
+        updatedEmpty.failedCount -
+        updatedEmpty.skippedCount,
+    );
+    const saved = await countCampaignSends(campaignId);
+    if (saved < updatedEmpty.totalCount) {
+      throw new Error(
+        "Campaign is incomplete. Some recipients were not saved.",
+      );
+    }
+    return { campaign: updatedEmpty, remaining: remainingEmpty };
+  }
 
   for (const send of pending) {
     const claimed = await claimSend(send.id);

@@ -126,6 +126,13 @@ export async function ensureEmailHubSchema(db: D1Database): Promise<void> {
     )
     .run();
 
+  await db
+    .prepare(
+      `CREATE UNIQUE INDEX IF NOT EXISTS email_campaign_sends_recipient_uidx
+       ON email_campaign_sends (campaign_id, recipient)`,
+    )
+    .run();
+
   schemaReady = true;
 }
 
@@ -362,6 +369,15 @@ export async function createCampaign(input: {
       for (let index = 0; index < statements.length; index += 40) {
         await db.batch(statements.slice(index, index + 40));
       }
+      const inserted = await db
+        .prepare(
+          `SELECT COUNT(*) as n FROM email_campaign_sends WHERE campaign_id = ?`,
+        )
+        .bind(campaign.id)
+        .first<{ n: number }>();
+      if (Number(inserted?.n ?? 0) !== input.recipients.length) {
+        throw new Error("Campaign recipients were not fully saved");
+      }
     } catch (error) {
       await db
         .prepare(
@@ -413,6 +429,22 @@ export async function listCampaigns(limit = 20): Promise<EmailCampaign[]> {
   }
   const local = await readLocal();
   return local.campaigns.slice(0, limit);
+}
+
+export async function countCampaignSends(campaignId: string): Promise<number> {
+  const db = await getD1();
+  if (db) {
+    await ensureEmailHubSchema(db);
+    const row = await db
+      .prepare(
+        `SELECT COUNT(*) as n FROM email_campaign_sends WHERE campaign_id = ?`,
+      )
+      .bind(campaignId)
+      .first<{ n: number }>();
+    return Number(row?.n ?? 0);
+  }
+  const local = await readLocal();
+  return local.sends.filter((send) => send.campaignId === campaignId).length;
 }
 
 export async function listPendingSends(
