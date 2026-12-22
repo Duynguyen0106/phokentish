@@ -382,6 +382,16 @@ export function AdminEmailHub({
               {busy ? "Working…" : "Send campaign"}
             </Button>
           </div>
+          {error && (
+            <p className="border border-red-800/40 bg-red-950/25 px-5 py-3 text-lg text-red-200">
+              {error}
+            </p>
+          )}
+          {message && (
+            <p className="border border-gold/25 bg-surface-alt/80 px-5 py-3 text-lg text-foreground">
+              {message}
+            </p>
+          )}
         </div>
 
         <div className="luxury-card overflow-hidden p-0">
