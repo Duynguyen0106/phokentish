@@ -40,6 +40,15 @@ npm run deploy
 5. Set `CRON_SECRET` — reminders run daily at 09:00 UTC via the Worker cron trigger
 6. Apply D1 migrations after pulling email hub changes (`npm run cf:migrate`)
 
+## Email hub
+
+Staff can open **Admin → Email hub** to preview restaurant templates, send a test to the staff inbox, then send:
+
+- **Marketing** to past booking customers, with an unsubscribe link in every message
+- **Closure notices** to guests booked on a chosen date (service mail, including guests who unsubscribed from news)
+
+Apply `migrations/0002_email_hub.sql` and `migrations/0003_email_hub_hardening.sql` on D1 before using campaigns. Guest campaign sends stay blocked until SMTP or Resend is configured.
+
 Without D1, bookings cannot be stored durably on Cloudflare. Local JSON is for `npm run dev` only.
 
 ## Venue

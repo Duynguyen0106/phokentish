@@ -123,6 +123,11 @@ export function AdminCustomers() {
                   </p>
                   <p className="mt-2 text-lg text-muted">{customer.email}</p>
                   <p className="text-lg text-muted">{customer.phone}</p>
+                  {customer.marketingUnsubscribedAt && (
+                    <p className="mt-2 text-sm uppercase tracking-[0.12em] text-gold">
+                      Unsubscribed from marketing
+                    </p>
+                  )}
                   {customer.notes && (
                     <p className="mt-3 text-base text-gold/80 line-clamp-2">
                       {customer.notes}
@@ -209,6 +214,11 @@ function CustomerDetailPanel({
         </h3>
         <p className="mt-2 text-lg text-muted">{customer.email}</p>
         <p className="text-lg text-muted">{customer.phone}</p>
+        {customer.marketingUnsubscribedAt && (
+          <p className="mt-2 text-sm uppercase tracking-[0.12em] text-gold">
+            Unsubscribed from marketing
+          </p>
+        )}
         {stats && (
           <dl className="mt-4 grid grid-cols-3 gap-3 text-center">
             <div className="rounded border border-gold/15 bg-surface-alt/40 p-3">

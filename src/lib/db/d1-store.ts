@@ -40,6 +40,7 @@ type CustomerRow = {
   phone: string;
   notes: string | null;
   created_at: string;
+  marketing_unsubscribed_at?: string | null;
 };
 
 function mapBooking(row: BookingRow): Booking {
@@ -74,6 +75,7 @@ function mapCustomer(row: CustomerRow): Customer {
     phone: row.phone,
     notes: row.notes || undefined,
     createdAt: row.created_at,
+    marketingUnsubscribedAt: row.marketing_unsubscribed_at || undefined,
   };
 }
 

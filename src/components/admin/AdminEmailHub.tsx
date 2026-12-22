@@ -531,7 +531,14 @@ export function AdminEmailHub({
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <p className="text-base text-muted">
-                    {campaign.sentCount}/{campaign.totalCount} sent ·{" "}
+                    {campaign.sentCount}/{campaign.totalCount} sent
+                    {campaign.failedCount
+                      ? ` · ${campaign.failedCount} failed`
+                      : ""}
+                    {campaign.skippedCount
+                      ? ` · ${campaign.skippedCount} skipped`
+                      : ""}{" "}
+                    ·{" "}
                     <span className="capitalize text-foreground">
                       {campaign.status}
                     </span>

@@ -46,6 +46,7 @@ export interface Customer {
   phone: string;
   notes?: string;
   createdAt: string;
+  marketingUnsubscribedAt?: string;
 }
 
 export interface Booking {

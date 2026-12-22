@@ -134,8 +134,9 @@ export function AdminHelp() {
                     dates when the restaurant is closed
                   </li>
                   <li>
-                    <strong className="text-foreground">Email hub</strong> — send
-                    marketing or closure emails from ready-made templates
+                    <strong className="text-foreground">Email hub</strong> — preview
+                    templates, send a staff test, then email past diners
+                    (with unsubscribe) or guests booked on a closure date
                   </li>
                   <li>
                     <strong className="text-foreground">Staff & Rota</strong> — add
