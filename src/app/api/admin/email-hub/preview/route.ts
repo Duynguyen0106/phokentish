@@ -10,16 +10,20 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const preview = previewCampaignEmail({
-      templateId: String(body.templateId ?? "blank"),
-      subject: String(body.subject ?? ""),
-      body: String(body.body ?? ""),
-      audience: (body.audience as EmailAudienceKind) || "marketing",
-      closureDate: body.closureDate || undefined,
-      reason: body.reason || undefined,
-      reopenDate: body.reopenDate || undefined,
-      offer: body.offer || undefined,
-    });
+    const preview = previewCampaignEmail(
+      {
+        templateId: String(body.templateId ?? "blank"),
+        subject: String(body.subject ?? ""),
+        body: String(body.body ?? ""),
+        audience: (body.audience as EmailAudienceKind) || "marketing",
+        closureDate: body.closureDate || undefined,
+        reason: body.reason || undefined,
+        reopenDate: body.reopenDate || undefined,
+        offer: body.offer || undefined,
+      },
+      String(body.recipientEmail ?? "guest@example.com"),
+      String(body.customerName ?? "Alex"),
+    );
     return NextResponse.json({ preview });
   } catch (error) {
     console.error("[admin/email-hub/preview:POST]", error);

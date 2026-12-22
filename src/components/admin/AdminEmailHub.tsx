@@ -115,7 +115,11 @@ export function AdminEmailHub({
       const res = await fetch("/api/admin/email-hub/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(draft),
+        body: JSON.stringify({
+          ...draft,
+          recipientEmail: sample[0]?.email,
+          customerName: sample[0]?.name,
+        }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -124,7 +128,7 @@ export function AdminEmailHub({
       }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [draft, subject, body]);
+  }, [draft, subject, body, sample]);
 
   useEffect(() => {
     const params = new URLSearchParams({ audience });
