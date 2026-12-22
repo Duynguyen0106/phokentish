@@ -65,7 +65,7 @@ export function getEnvStatus(): EnvStatus {
     warnings.push("Twilio is not configured — SMS confirmations and reminders will not be sent.");
   }
   if (isProd && !hasCronSecret) {
-    warnings.push("CRON_SECRET is not set — reminder endpoint is unprotected.");
+    warnings.push("CRON_SECRET is not set — reminder cron cannot run.");
   }
   const onCloudflare =
     Boolean(process.env.CF_PAGES || process.env.CLOUDFLARE_ENV) ||

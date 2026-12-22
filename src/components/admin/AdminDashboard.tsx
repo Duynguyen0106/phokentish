@@ -14,6 +14,7 @@ import { AdminBookingEdit } from "@/components/admin/AdminBookingEdit";
 import { AdminConfirmationEmailModal } from "@/components/admin/AdminConfirmationEmailModal";
 import { AdminCalendar } from "@/components/admin/AdminCalendar";
 import { AdminCustomers } from "@/components/admin/AdminCustomers";
+import { AdminEmailHub } from "@/components/admin/AdminEmailHub";
 import { AdminNotifications } from "@/components/admin/AdminNotifications";
 import { AdminSettings } from "@/components/admin/AdminSettings";
 import { AdminHelp } from "@/components/admin/AdminHelp";
@@ -51,6 +52,7 @@ const ADMIN_VIEWS: AdminView[] = [
   "rota",
   "settings",
   "notifications",
+  "email-hub",
   "reports",
 ];
 
@@ -68,10 +70,26 @@ interface AdminDashboardProps {
 export function AdminDashboard({ initialTab }: AdminDashboardProps) {
   const router = useRouter();
   const [view, setView] = useState<AdminView>(() => parseAdminView(initialTab));
+  const [emailHubDate, setEmailHubDate] = useState<string | undefined>();
+  const [emailHubReason, setEmailHubReason] = useState<string | undefined>();
+  const [emailHubTemplate, setEmailHubTemplate] = useState<string | undefined>();
 
   function handleViewChange(next: AdminView) {
     setView(next);
+    if (next !== "email-hub") {
+      setEmailHubDate(undefined);
+      setEmailHubReason(undefined);
+      setEmailHubTemplate(undefined);
+    }
     router.replace(`/admin?tab=${next}`, { scroll: false });
+  }
+
+  function openClosureEmail(date: string, reason?: string) {
+    setEmailHubDate(date);
+    setEmailHubReason(reason);
+    setEmailHubTemplate("closure-day");
+    setView("email-hub");
+    router.replace(`/admin?tab=email-hub`, { scroll: false });
   }
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
@@ -211,7 +229,13 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
       ) : view === "customers" ? (
         <AdminCustomers />
       ) : view === "blackouts" ? (
-        <AdminBlackouts />
+        <AdminBlackouts onEmailGuests={openClosureEmail} />
+      ) : view === "email-hub" ? (
+        <AdminEmailHub
+          initialTemplateId={emailHubTemplate}
+          initialDate={emailHubDate}
+          initialReason={emailHubReason}
+        />
       ) : view === "rota" ? (
         <AdminRota />
       ) : view === "settings" ? (

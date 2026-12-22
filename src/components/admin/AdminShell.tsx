@@ -13,6 +13,7 @@ export type AdminView =
   | "rota"
   | "settings"
   | "notifications"
+  | "email-hub"
   | "reports";
 
 const NAV_ITEMS: { id: AdminView; label: string }[] = [
@@ -21,6 +22,7 @@ const NAV_ITEMS: { id: AdminView; label: string }[] = [
   { id: "menu", label: "Menu" },
   { id: "customers", label: "Customers" },
   { id: "blackouts", label: "Closures" },
+  { id: "email-hub", label: "Email hub" },
   { id: "settings", label: "Settings" },
   { id: "notifications", label: "Notifications" },
   { id: "reports", label: "Reports" },

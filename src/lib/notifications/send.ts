@@ -11,6 +11,7 @@ import {
   sendRestaurantNotificationEmail,
 } from "./email";
 import { sendConfirmationSms, sendReminderSms } from "./sms";
+import { logNotification } from "../db/notification-log-store";
 
 export async function sendBookingConfirmation(
   booking: Booking,
@@ -62,6 +63,15 @@ export async function resendBookingConfirmationEmail(
   const recipient = booking.customerEmail;
 
   if (!isEmailConfigured()) {
+    await logNotification({
+      bookingId: booking.id,
+      referenceCode: booking.referenceCode,
+      channel: "email",
+      type: "confirmation",
+      recipient,
+      status: "failed",
+      error: "Email provider not configured",
+    });
     return {
       sent: false,
       recipient,

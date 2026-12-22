@@ -176,11 +176,13 @@ export async function findOrCreateCustomer(input: {
   }
 
   const store = await readLocalStore();
-  let customer = store.customers.find(
-    (c) =>
-      c.email.toLowerCase() === normalizedEmail ||
-      c.phone.replace(/\s/g, "") === normalizedPhone,
-  );
+  let customer =
+    store.customers.find((c) => c.email.toLowerCase() === normalizedEmail) ??
+    store.customers.find(
+      (c) =>
+        c.phone.replace(/\s/g, "") === normalizedPhone &&
+        c.email.toLowerCase() === normalizedEmail,
+    );
 
   if (!customer) {
     customer = {
@@ -495,6 +497,8 @@ export async function listCustomers(search?: string): Promise<Customer[]> {
       phone: row.phone as string,
       notes: (row.notes as string) || undefined,
       createdAt: row.created_at as string,
+      marketingUnsubscribedAt:
+        (row.marketing_unsubscribed_at as string) || undefined,
     }));
 
     if (search?.trim()) {

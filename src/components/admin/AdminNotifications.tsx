@@ -10,6 +10,8 @@ const TYPE_LABELS: Record<NotificationLogEntry["type"], string> = {
   reminder: "Reminder",
   cancellation: "Cancellation",
   staff: "Staff alert",
+  marketing: "Marketing",
+  closure: "Closure",
 };
 
 const STATUS_STYLES: Record<NotificationLogEntry["status"], string> = {
@@ -41,7 +43,7 @@ export function AdminNotifications() {
           Notifications log
         </h2>
         <p className="mt-2 text-xl text-muted">
-          Email delivery history for confirmations, reminders, and cancellations
+          Email delivery history for bookings, marketing, and closure notices
         </p>
       </div>
 
