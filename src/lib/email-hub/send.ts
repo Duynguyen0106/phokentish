@@ -103,6 +103,16 @@ export async function sendTestCampaignEmail(
 ): Promise<{ ok: boolean; error?: string }> {
   const copyError = requireCampaignCopy(draft.subject, draft.body);
   if (copyError) return { ok: false, error: copyError };
+  if (draft.templateId === "holiday-hours" && !draft.reason?.trim()) {
+    return { ok: false, error: "Add the holiday hours before sending" };
+  }
+  if (
+    (draft.templateId === "special-offer" ||
+      draft.templateId === "seasonal-menu") &&
+    !draft.offer?.trim()
+  ) {
+    return { ok: false, error: "Add the offer or seasonal note before sending" };
+  }
   if (!isEmailConfigured()) {
     return {
       ok: false,
@@ -139,6 +149,16 @@ export async function startCampaign(
   }
   const copyError = requireCampaignCopy(draft.subject, draft.body);
   if (copyError) throw new Error(copyError);
+  if (draft.templateId === "holiday-hours" && !draft.reason?.trim()) {
+    throw new Error("Add the holiday hours before sending");
+  }
+  if (
+    (draft.templateId === "special-offer" ||
+      draft.templateId === "seasonal-menu") &&
+    !draft.offer?.trim()
+  ) {
+    throw new Error("Add the offer or seasonal note before sending");
+  }
   if (draft.audience === "closure") {
     if (!draft.closureDate || !isIsoDate(draft.closureDate)) {
       throw new Error("Choose a closure date");

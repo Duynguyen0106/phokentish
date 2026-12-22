@@ -13,6 +13,7 @@ function statusForError(message: string): number {
     message.includes("Unknown") ||
     message.includes("Choose") ||
     message.includes("must be") ||
+    message.includes("Add the") ||
     message.includes("No recipients") ||
     message.includes("not configured") ||
     message.includes("No email provider") ||

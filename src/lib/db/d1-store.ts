@@ -95,22 +95,29 @@ export async function d1FindOrCreateCustomer(
 ): Promise<Customer> {
   const email = input.email.trim().toLowerCase();
   const phone = input.phone.replace(/\s/g, "").trim();
-  const existing = await db
-    .prepare(
-      `SELECT * FROM customers WHERE lower(email) = ? OR replace(phone, ' ', '') = ? LIMIT 1`,
-    )
-    .bind(email, phone)
+  const byEmail = await db
+    .prepare(`SELECT * FROM customers WHERE lower(email) = ? LIMIT 1`)
+    .bind(email)
     .first<CustomerRow>();
+  const existing =
+    byEmail ??
+    (await db
+      .prepare(
+        `SELECT * FROM customers
+         WHERE replace(phone, ' ', '') = ? AND lower(email) = ?
+         LIMIT 1`,
+      )
+      .bind(phone, email)
+      .first<CustomerRow>());
 
   if (existing) {
     await db
-      .prepare(`UPDATE customers SET name = ?, email = ?, phone = ? WHERE id = ?`)
-      .bind(input.name.trim(), email, phone, existing.id)
+      .prepare(`UPDATE customers SET name = ?, phone = ? WHERE id = ?`)
+      .bind(input.name.trim(), phone, existing.id)
       .run();
     return mapCustomer({
       ...existing,
       name: input.name.trim(),
-      email,
       phone,
     });
   }

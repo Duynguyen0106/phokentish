@@ -26,7 +26,10 @@ export async function POST(request: NextRequest) {
     const result = await sendTestCampaignEmail(draft, to);
 
     if (!result.ok) {
-      const status = result.error?.includes("required") ? 400 : 502;
+      const status =
+        result.error?.includes("required") || result.error?.includes("Add the")
+          ? 400
+          : 502;
       return NextResponse.json(
         { ok: false, error: result.error, recipient: to },
         { status },

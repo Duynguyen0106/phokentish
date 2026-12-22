@@ -307,11 +307,17 @@ export function AdminEmailHub({
     return <p className="text-xl text-muted">Loading email hub…</p>;
   }
 
+  const templateFieldsReady =
+    (templateId !== "holiday-hours" || Boolean(reason.trim())) &&
+    ((templateId !== "special-offer" && templateId !== "seasonal-menu") ||
+      Boolean(offer.trim()));
+
   const canSendCampaign =
     emailConfigured &&
     recipientCount > 0 &&
     Boolean(subject.trim()) &&
     Boolean(body.trim()) &&
+    templateFieldsReady &&
     (audience !== "closure" || Boolean(closureDate));
 
   return (
@@ -468,7 +474,13 @@ export function AdminEmailHub({
             <Button
               type="button"
               variant="outline"
-              disabled={busy || !emailConfigured || !subject.trim() || !body.trim()}
+              disabled={
+                busy ||
+                !emailConfigured ||
+                !subject.trim() ||
+                !body.trim() ||
+                !templateFieldsReady
+              }
               onClick={sendTest}
             >
               Send test to staff
