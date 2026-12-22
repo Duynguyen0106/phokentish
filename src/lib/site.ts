@@ -28,7 +28,6 @@ export const navLinks = [
   { href: "/", label: "Home" },
   { href: "/menu", label: "Menu" },
   { href: "/locations", label: "Visit" },
-  { href: "/book", label: "Reserve" },
 ] as const;
 
 export const footerLinks = [

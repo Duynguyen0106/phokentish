@@ -88,6 +88,13 @@ export function Header() {
                 {link.label}
               </Link>
             ))}
+            <Link
+              href="/book"
+              onClick={() => setOpen(false)}
+              className="mt-2 border border-gold/50 bg-gold/10 px-4 py-3 text-center text-sm tracking-[0.18em] text-gold-light uppercase"
+            >
+              Book
+            </Link>
             <a
               href={site.phoneHref}
               className="py-3 text-sm tracking-[0.12em] text-gold-light"

@@ -7,8 +7,8 @@ import { site } from "@/lib/site";
 export default function HomePage() {
   return (
     <>
-      {/* Hero — brand first, one composition, full-bleed image */}
-      <section className="relative min-h-[100svh] overflow-hidden">
+      {/* Hero — brand first, one composition, full-bleed under fixed header */}
+      <section className="relative -mt-[var(--site-header-height)] min-h-[100svh] overflow-hidden">
         <Image
           src="/images/pho-bo.jpg"
           alt="Bowl of fragrant beef pho at Pho Kentish"
@@ -18,11 +18,8 @@ export default function HomePage() {
           sizes="100vw"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-background/70 via-background/45 to-background" />
-        <div className="section-pad relative z-10 mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-end pb-16 pt-28 md:pb-24">
-          <p className="fade-up mb-4 text-xs tracking-[0.35em] text-gold-light uppercase">
-            London · Kentish Town
-          </p>
-          <h1 className="fade-up-delay max-w-3xl">
+        <div className="section-pad relative z-10 mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-end pb-16 pt-[calc(var(--site-header-height)+2.5rem)] md:pb-24">
+          <h1 className="fade-up max-w-3xl">
             <span className="font-script block text-6xl text-yellow md:text-8xl">
               Pho Kentish
             </span>
@@ -30,14 +27,14 @@ export default function HomePage() {
               Vietnamese street food, served with care
             </span>
           </h1>
-          <p className="fade-up-delay-2 mt-5 max-w-xl font-serif text-xl leading-relaxed text-muted-light">
+          <p className="fade-up-delay mt-5 max-w-xl font-serif text-xl leading-relaxed text-muted-light">
             Fragrant broths, fresh herbs, and the flavours of Vietnam — a short
             stroll from Camden, on Willes Road.
           </p>
           <div className="fade-up-delay-2 mt-8 flex flex-wrap gap-4">
             <Link
               href="/book"
-              className="border border-gold bg-gold/20 px-6 py-3.5 text-xs tracking-[0.25em] text-gold-light uppercase transition hover:bg-gold/30"
+              className="border border-gold bg-gold px-6 py-3.5 text-xs tracking-[0.25em] text-background uppercase transition hover:border-gold-light hover:bg-gold-light"
             >
               Reserve a table
             </Link>

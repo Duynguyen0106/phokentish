@@ -14,6 +14,14 @@
   --surface-alt: #141210;
   --surface-elevated: #242019;
   --yellow: #f5c518;
+  /* Matches Header h-16 / md:h-20 */
+  --site-header-height: 4rem;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --site-header-height: 5rem;
+  }
 }
 
 @theme inline {
@@ -38,6 +46,11 @@
 
 html {
   scroll-behavior: smooth;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
 }
 
 body {

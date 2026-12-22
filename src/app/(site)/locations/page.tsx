@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { SectionHeading } from "@/components/SectionHeading";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -12,16 +11,8 @@ export const metadata: Metadata = {
 export default function LocationsPage() {
   return (
     <>
-      <section className="section-pad mx-auto max-w-7xl py-20 md:py-28">
-        <SectionHeading
-          eyebrow="Visit"
-          title="Pho Kentish"
-          subtitle="Kentish Town — authentic Vietnamese street food a short walk from Camden."
-        />
-      </section>
-
-      <section className="section-pad mx-auto grid max-w-7xl gap-12 pb-24 md:grid-cols-2 md:items-start">
-        <div className="relative aspect-[4/5] overflow-hidden md:aspect-[5/6]">
+      <section className="section-pad relative mx-auto grid max-w-7xl gap-10 py-12 md:grid-cols-2 md:items-end md:gap-16 md:py-20">
+        <div className="relative order-2 aspect-[4/5] overflow-hidden md:order-1 md:aspect-[5/6]">
           <Image
             src="/images/exterior.png"
             alt="Pho Kentish storefront on Willes Road"
@@ -32,10 +23,24 @@ export default function LocationsPage() {
           />
         </div>
 
-        <div className="space-y-10 md:pt-4">
+        <div className="order-1 space-y-8 md:order-2 md:pb-6">
           <div>
-            <h2 className="font-display text-3xl">Kentish Town</h2>
-            <p className="mt-4 font-serif text-xl leading-relaxed text-muted">
+            <p className="mb-3 text-xs tracking-[0.3em] text-gold uppercase">
+              Visit
+            </p>
+            <h1 className="font-display text-4xl text-foreground md:text-6xl">
+              Pho Kentish
+            </h1>
+            <p className="mt-4 max-w-md font-serif text-xl leading-relaxed text-muted">
+              Kentish Town — authentic Vietnamese street food a short walk from
+              Camden.
+            </p>
+            <div className="gold-line mt-6 h-px w-16 bg-gradient-to-r from-transparent via-gold to-transparent" />
+          </div>
+
+          <div>
+            <h2 className="font-display text-2xl">Kentish Town</h2>
+            <p className="mt-3 font-serif text-xl leading-relaxed text-muted">
               {site.address.line1}
               <br />
               {site.address.line2}
@@ -50,9 +55,6 @@ export default function LocationsPage() {
             </h3>
             <p className="text-muted">{site.hours.weekdays}</p>
             <p className="text-muted">{site.hours.weekend}</p>
-            <p className="mt-3 text-sm text-muted">
-              Kitchen closes 30 minutes before closing time.
-            </p>
           </div>
 
           <div>
@@ -70,7 +72,7 @@ export default function LocationsPage() {
             <p className="mt-1">
               <a
                 href={site.emailHref}
-                className="text-muted hover:text-foreground"
+                className="text-muted transition hover:text-foreground"
               >
                 {site.email}
               </a>
@@ -92,7 +94,7 @@ export default function LocationsPage() {
           <div className="flex flex-wrap gap-4">
             <Link
               href="/book"
-              className="border border-gold bg-gold/15 px-6 py-3 text-xs tracking-[0.2em] text-gold-light uppercase transition hover:bg-gold/25"
+              className="border border-gold bg-gold px-6 py-3 text-xs tracking-[0.2em] text-background uppercase transition hover:border-gold-light hover:bg-gold-light"
             >
               Reserve a table
             </Link>

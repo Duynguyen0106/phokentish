@@ -23,7 +23,7 @@ export default async function MenuPage() {
           </h1>
           <p className="mx-auto mt-4 max-w-2xl font-serif text-lg leading-relaxed text-muted sm:mt-6 sm:text-xl">
             Browse our dishes, filter by dietary tags, or ask the menu helper.
-            Staff can update this menu from the admin dashboard.
+            Tell your server about allergies — we are happy to guide you.
           </p>
           <div className="gold-line mx-auto mt-6 w-20 sm:mt-8" />
           <p className="mt-6 text-sm text-muted">

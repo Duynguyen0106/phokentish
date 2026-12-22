@@ -14,7 +14,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         className={cn(
           "inline-flex items-center justify-center font-sans font-medium uppercase tracking-[0.14em] transition duration-300 disabled:cursor-not-allowed disabled:opacity-40",
           variant === "primary" &&
-            "border border-gold bg-gold text-white hover:border-gold-light hover:bg-gold-light",
+            "border border-gold bg-gold text-background hover:border-gold-light hover:bg-gold-light",
           variant === "secondary" &&
             "border border-gold/50 bg-transparent text-gold hover:border-gold hover:bg-gold/10",
           variant === "outline" &&

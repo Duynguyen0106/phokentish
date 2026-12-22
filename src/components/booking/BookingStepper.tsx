@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils";
 
 const STEPS = [
-  { id: 1, label: "Venue" },
+  { id: 1, label: "Date" },
   { id: 2, label: "Time" },
   { id: 3, label: "Seating" },
   { id: 4, label: "Details" },

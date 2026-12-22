@@ -20,7 +20,7 @@ export default function BookPage() {
             title="Book a table"
             subtitle="Choose your date, time, and seating. Online bookings need at least 3 hours' notice. We confirm by email."
           />
-          <div className="mt-10 space-y-6 border border-border bg-surface p-6 md:p-8">
+          <div className="mt-10 space-y-6 border-t border-gold/20 pt-8">
             <div>
               <p className="text-xs tracking-[0.25em] text-gold uppercase">
                 Venue
@@ -51,7 +51,7 @@ export default function BookPage() {
           </div>
         </div>
 
-        <div className="relative z-10 min-w-0 border border-border bg-surface-alt p-4 sm:p-6 md:p-10">
+        <div className="relative z-10 min-w-0 border-t border-gold/20 pt-8 sm:border sm:border-border sm:bg-surface-alt sm:p-6 sm:pt-6 md:p-10">
           <Suspense
             fallback={
               <p className="font-serif text-lg text-muted">Loading booking form…</p>
