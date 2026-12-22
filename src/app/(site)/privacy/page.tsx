@@ -74,12 +74,21 @@ export default function PrivacyPage() {
             <li>Process and manage your table reservation</li>
             <li>Send booking confirmations and updates</li>
             <li>Contact you about changes or questions regarding your visit</li>
+            <li>
+              Tell guests with a booking if the restaurant is closed that day
+            </li>
+            <li>
+              Send restaurant news and offers to past diners, with an
+              unsubscribe link in every marketing email
+            </li>
             <li>Improve our service and keep our website secure</li>
           </ul>
           <p className="mt-3">
             Our lawful bases under UK GDPR include performance of a contract
             (honouring your booking), consent where applicable, and legitimate
-            interests in running the restaurant safely.
+            interests in running the restaurant safely. You can unsubscribe from
+            marketing emails at any time using the link in the message, or by
+            contacting us.
           </p>
         </section>
 
@@ -117,7 +126,7 @@ export default function PrivacyPage() {
           </p>
         </section>
 
-        <p className="text-sm">Last updated: October 2026</p>
+        <p className="text-sm">Last updated: December 2026</p>
       </div>
     </section>
   );

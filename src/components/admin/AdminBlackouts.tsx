@@ -5,7 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import type { BlackoutDate } from "@/lib/types";
 
-export function AdminBlackouts() {
+export function AdminBlackouts({
+  onEmailGuests,
+}: {
+  onEmailGuests?: (date: string, reason?: string) => void;
+}) {
   const [blackouts, setBlackouts] = useState<BlackoutDate[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -138,15 +142,29 @@ export function AdminBlackouts() {
                     <p className="mt-2 text-lg text-muted">{blackout.reason}</p>
                   )}
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={saving}
-                  onClick={() => handleDelete(blackout.id)}
-                >
-                  Remove
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {onEmailGuests && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        onEmailGuests(blackout.date, blackout.reason)
+                      }
+                    >
+                      Email booked guests
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => handleDelete(blackout.id)}
+                  >
+                    Remove
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>

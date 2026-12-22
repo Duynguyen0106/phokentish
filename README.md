@@ -8,7 +8,7 @@ Public site structure mirrors [photarestaurants.com](https://www.photarestaurant
 
 - **Public site** — Home, menu, visit, reservations, FAQ, food safety, legal
 - **Online booking** — Party size, time slots, seating preference
-- **Staff admin** (`/admin`) — Bookings, menu, customers, closures, rota, settings, notifications, reports
+- **Staff admin** (`/admin`) — Bookings, menu, customers, closures, email hub, rota, settings, notifications, reports
 - **Staff schedule** (`/staff/schedule`) — Employees download their rota with a personal token
 
 ## Quick start
@@ -38,6 +38,7 @@ npm run deploy
 3. Bind D1 database `phokentish-db` (see `wrangler.jsonc`)
 4. Configure email (SMTP or Resend) and optional Twilio SMS
 5. Set `CRON_SECRET` — reminders run daily at 09:00 UTC via the Worker cron trigger
+6. Apply D1 migrations after pulling email hub changes (`npm run cf:migrate`)
 
 Without D1, bookings cannot be stored durably on Cloudflare. Local JSON is for `npm run dev` only.
 
