@@ -23,7 +23,7 @@ npm run dev
 
 ## Production (Cloudflare Workers)
 
-Hosting is **Cloudflare Workers + D1** via OpenNext. Do not deploy to Vercel.
+Hosting is **Cloudflare Workers + D1** via OpenNext.
 
 ```bash
 # Apply D1 migrations (once)
