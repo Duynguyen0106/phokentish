@@ -27,6 +27,7 @@ export function AdminEmailHub({
   const [templates, setTemplates] = useState<EmailTemplateSample[]>([]);
   const [campaigns, setCampaigns] = useState<EmailCampaign[]>([]);
   const [emailConfigured, setEmailConfigured] = useState(true);
+  const [guestEmailBlocked, setGuestEmailBlocked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [templateId, setTemplateId] = useState(initialTemplateId || "closure-day");
   const [subject, setSubject] = useState("");
@@ -68,6 +69,7 @@ export function AdminEmailHub({
         setTemplates(data.templates);
         setCampaigns(data.campaigns);
         setEmailConfigured(Boolean(data.emailConfigured));
+      setGuestEmailBlocked(Boolean(data.guestEmailBlocked));
         if (!initialized.current) {
           const preferred =
             data.templates.find(
@@ -314,6 +316,7 @@ export function AdminEmailHub({
 
   const canSendCampaign =
     emailConfigured &&
+    !guestEmailBlocked &&
     recipientCount > 0 &&
     Boolean(subject.trim()) &&
     Boolean(body.trim()) &&
@@ -339,6 +342,17 @@ export function AdminEmailHub({
         >
           Email is not configured. You can still preview templates, but sending
           needs SMTP or Resend secrets on the Worker.
+        </div>
+      )}
+
+      {emailConfigured && guestEmailBlocked && (
+        <div
+          role="alert"
+          className="border border-red-800/50 bg-red-950/40 px-5 py-4 text-base text-red-100"
+        >
+          Resend is connected with the test sending domain, so staff tests can
+          go out but guest campaigns stay blocked until a verified domain is
+          set.
         </div>
       )}
 
@@ -559,7 +573,7 @@ export function AdminEmailHub({
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={busy || !emailConfigured}
+                      disabled={busy || !emailConfigured || guestEmailBlocked}
                       onClick={() => resumeCampaign(campaign)}
                     >
                       Resume
@@ -570,7 +584,7 @@ export function AdminEmailHub({
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={busy || !emailConfigured}
+                      disabled={busy || !emailConfigured || guestEmailBlocked}
                       onClick={() => resumeCampaign(campaign, true)}
                     >
                       Retry failed

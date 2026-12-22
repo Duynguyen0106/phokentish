@@ -17,6 +17,7 @@ function statusForError(message: string): number {
     message.includes("No recipients") ||
     message.includes("not configured") ||
     message.includes("No email provider") ||
+    message.includes("blocked") ||
     message.includes("not found")
   ) {
     return message.includes("not found") ? 404 : 400;

@@ -170,6 +170,11 @@ export async function startCampaign(
   if (!isEmailConfigured()) {
     throw new Error("No email provider configured (Resend or SMTP).");
   }
+  if (shouldSkipGuestEmail()) {
+    throw new Error(
+      "Guest emails are blocked until a verified sending domain is set.",
+    );
+  }
 
   const { recipients } = await resolveAudience(draft);
   if (recipients.length === 0) {
@@ -275,6 +280,11 @@ export async function continueCampaign(
   if (!isEmailConfigured()) {
     throw new Error("No email provider configured (Resend or SMTP).");
   }
+  if (shouldSkipGuestEmail()) {
+    throw new Error(
+      "Guest emails are blocked until a verified sending domain is set.",
+    );
+  }
 
   const pending = await listPendingSends(campaignId, EMAIL_HUB_BATCH_SIZE);
   if (pending.length === 0) {
@@ -325,6 +335,11 @@ export async function retryCampaign(
   if (!campaign) throw new Error("Campaign not found");
   if (!isEmailConfigured()) {
     throw new Error("No email provider configured (Resend or SMTP).");
+  }
+  if (shouldSkipGuestEmail()) {
+    throw new Error(
+      "Guest emails are blocked until a verified sending domain is set.",
+    );
   }
   await retryFailedSends(campaignId);
   return continueCampaign(campaignId);

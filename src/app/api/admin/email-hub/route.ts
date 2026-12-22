@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
 import { listCampaigns } from "@/lib/db/email-hub-store";
-import { isEmailConfigured, resolveEmailProvider } from "@/lib/notifications/config";
+import {
+  isEmailConfigured,
+  resolveEmailProvider,
+  shouldSkipGuestEmail,
+} from "@/lib/notifications/config";
 import { EMAIL_TEMPLATES } from "@/lib/email-hub/templates";
 
 export async function GET() {
@@ -16,6 +20,7 @@ export async function GET() {
       campaigns,
       emailConfigured: isEmailConfigured(),
       emailProvider: resolveEmailProvider(),
+      guestEmailBlocked: shouldSkipGuestEmail(),
     });
   } catch (error) {
     console.error("[admin/email-hub:GET]", error);
