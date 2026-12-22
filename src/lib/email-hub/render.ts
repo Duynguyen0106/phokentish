@@ -42,7 +42,9 @@ export function interpolateTemplate(
     offer: fields.offer?.trim() || "",
   };
 
-  return source.replace(/\{\{(\w+)\}\}/g, (_, key: string) => values[key] ?? "");
+  return source
+    .replace(/\{\{(\w+)\}\}/g, (_, key: string) => values[key] ?? "")
+    .replace(/\n{3,}/g, "\n\n");
 }
 
 function textToHtmlParagraphs(text: string): string {

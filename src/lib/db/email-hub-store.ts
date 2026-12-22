@@ -52,13 +52,24 @@ async function writeLocal(store: LocalEmailHubStore): Promise<void> {
   await fs.writeFile(localFile(), JSON.stringify(store, null, 2));
 }
 
+let schemaReady = false;
+
 export async function ensureEmailHubSchema(db: D1Database): Promise<void> {
+  if (schemaReady) return;
   try {
     await db
-      .prepare(`ALTER TABLE customers ADD COLUMN marketing_unsubscribed_at TEXT`)
-      .run();
+      .prepare(`SELECT marketing_unsubscribed_at FROM customers LIMIT 1`)
+      .first();
   } catch {
-    // Column already exists after migration.
+    try {
+      await db
+        .prepare(
+          `ALTER TABLE customers ADD COLUMN marketing_unsubscribed_at TEXT`,
+        )
+        .run();
+    } catch {
+      // Table may not exist yet, or the column was added concurrently.
+    }
   }
 
   await db
@@ -114,6 +125,8 @@ export async function ensureEmailHubSchema(db: D1Database): Promise<void> {
       )`,
     )
     .run();
+
+  schemaReady = true;
 }
 
 function mapCampaign(row: Record<string, unknown>): EmailCampaign {
@@ -330,8 +343,8 @@ export async function createCampaign(input: {
       )
       .run();
 
-    for (const send of sends) {
-      await db
+    const statements = sends.map((send) =>
+      db
         .prepare(
           `INSERT INTO email_campaign_sends (
             id, campaign_id, recipient, customer_name, status, created_at
@@ -343,8 +356,22 @@ export async function createCampaign(input: {
           send.recipient,
           send.customerName ?? null,
           send.createdAt,
+        ),
+    );
+    try {
+      for (let index = 0; index < statements.length; index += 40) {
+        await db.batch(statements.slice(index, index + 40));
+      }
+    } catch (error) {
+      await db
+        .prepare(
+          `UPDATE email_campaigns
+           SET status = 'failed', updated_at = ?
+           WHERE id = ?`,
         )
+        .bind(new Date().toISOString(), campaign.id)
         .run();
+      throw error;
     }
     return campaign;
   }
@@ -398,18 +425,108 @@ export async function listPendingSends(
     const { results } = await db
       .prepare(
         `SELECT * FROM email_campaign_sends
-         WHERE campaign_id = ? AND status = 'pending'
+         WHERE campaign_id = ?
+           AND (
+             status = 'pending'
+             OR (status = 'sending' AND (sent_at IS NULL OR sent_at < ?))
+           )
          ORDER BY created_at ASC
          LIMIT ?`,
       )
-      .bind(campaignId, limit)
+      .bind(campaignId, staleBeforeIso(), limit)
       .all<Record<string, unknown>>();
     return (results ?? []).map(mapSend);
   }
   const local = await readLocal();
+  const staleBefore = staleBeforeIso();
   return local.sends
-    .filter((send) => send.campaignId === campaignId && send.status === "pending")
+    .filter(
+      (send) =>
+        send.campaignId === campaignId &&
+        (send.status === "pending" ||
+          (send.status === "sending" &&
+            (!send.sentAt || send.sentAt < staleBefore))),
+    )
     .slice(0, limit);
+}
+
+function staleBeforeIso(): string {
+  return new Date(Date.now() - 5 * 60 * 1000).toISOString();
+}
+
+export async function claimSend(sendId: string): Promise<boolean> {
+  const now = new Date().toISOString();
+  const staleBefore = staleBeforeIso();
+  const db = await getD1();
+  if (db) {
+    await ensureEmailHubSchema(db);
+    const result = await db
+      .prepare(
+        `UPDATE email_campaign_sends
+         SET status = 'sending', sent_at = ?
+         WHERE id = ?
+           AND (
+             status = 'pending'
+             OR (status = 'sending' AND (sent_at IS NULL OR sent_at < ?))
+           )`,
+      )
+      .bind(now, sendId, staleBefore)
+      .run();
+    return (result.meta?.changes ?? 0) > 0;
+  }
+
+  const local = await readLocal();
+  const send = local.sends.find((item) => item.id === sendId);
+  if (!send) return false;
+  const stale =
+    send.status === "sending" && (!send.sentAt || send.sentAt < staleBefore);
+  if (send.status !== "pending" && !stale) return false;
+  send.status = "sending";
+  send.sentAt = now;
+  await writeLocal(local);
+  return true;
+}
+
+export async function retryFailedSends(campaignId: string): Promise<number> {
+  const db = await getD1();
+  if (db) {
+    await ensureEmailHubSchema(db);
+    const result = await db
+      .prepare(
+        `UPDATE email_campaign_sends
+         SET status = 'pending', error = NULL, sent_at = NULL
+         WHERE campaign_id = ? AND status = 'failed'`,
+      )
+      .bind(campaignId)
+      .run();
+    await db
+      .prepare(
+        `UPDATE email_campaigns
+         SET status = 'sending', updated_at = ?
+         WHERE id = ?`,
+      )
+      .bind(new Date().toISOString(), campaignId)
+      .run();
+    return result.meta?.changes ?? 0;
+  }
+
+  const local = await readLocal();
+  let changed = 0;
+  for (const send of local.sends) {
+    if (send.campaignId === campaignId && send.status === "failed") {
+      send.status = "pending";
+      send.error = undefined;
+      send.sentAt = undefined;
+      changed += 1;
+    }
+  }
+  const campaign = local.campaigns.find((item) => item.id === campaignId);
+  if (campaign && changed > 0) {
+    campaign.status = "sending";
+    campaign.updatedAt = new Date().toISOString();
+  }
+  await writeLocal(local);
+  return changed;
 }
 
 export async function updateSendResult(
@@ -451,7 +568,7 @@ export async function refreshCampaignCounts(
            SUM(CASE WHEN status = 'sent' THEN 1 ELSE 0 END) as sent_count,
            SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed_count,
            SUM(CASE WHEN status = 'skipped' THEN 1 ELSE 0 END) as skipped_count,
-           SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count
+           SUM(CASE WHEN status IN ('pending', 'sending') THEN 1 ELSE 0 END) as pending_count
          FROM email_campaign_sends
          WHERE campaign_id = ?`,
       )
@@ -469,7 +586,11 @@ export async function refreshCampaignCounts(
     const skipped = Number(counts?.skipped_count ?? 0);
     let status: EmailCampaignStatus = "sending";
     if (pending === 0) {
-      if (failed > 0 && sent === 0) status = "failed";
+      const campaign = await getCampaign(campaignId);
+      const expected = campaign?.totalCount ?? sent + failed + skipped;
+      const accounted = sent + failed + skipped;
+      if (accounted < expected) status = "failed";
+      else if (failed > 0 && sent === 0) status = "failed";
       else if (failed > 0) status = "partial";
       else status = "sent";
     }
@@ -493,9 +614,15 @@ export async function refreshCampaignCounts(
   campaign.sentCount = sends.filter((send) => send.status === "sent").length;
   campaign.failedCount = sends.filter((send) => send.status === "failed").length;
   campaign.skippedCount = sends.filter((send) => send.status === "skipped").length;
-  const pending = sends.filter((send) => send.status === "pending").length;
+  const pending = sends.filter(
+    (send) => send.status === "pending" || send.status === "sending",
+  ).length;
   if (pending === 0) {
-    if (campaign.failedCount > 0 && campaign.sentCount === 0) {
+    const accounted =
+      campaign.sentCount + campaign.failedCount + campaign.skippedCount;
+    if (accounted < campaign.totalCount) {
+      campaign.status = "failed";
+    } else if (campaign.failedCount > 0 && campaign.sentCount === 0) {
       campaign.status = "failed";
     } else if (campaign.failedCount > 0) {
       campaign.status = "partial";

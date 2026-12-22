@@ -46,6 +46,14 @@ export function unsubscribeUrl(email: string): string {
   return `${siteBaseUrl()}/unsubscribe?${params.toString()}`;
 }
 
+export function unsubscribeApiUrl(email: string): string {
+  const params = new URLSearchParams({
+    email: normalizeEmail(email),
+    token: signUnsubscribeToken(email),
+  });
+  return `${siteBaseUrl()}/api/unsubscribe?${params.toString()}`;
+}
+
 export function isPlaceholderEmail(email: string): boolean {
   const value = normalizeEmail(email);
   return (

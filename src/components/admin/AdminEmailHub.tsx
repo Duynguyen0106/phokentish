@@ -1,7 +1,7 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import type {
   EmailAudienceKind,
@@ -16,6 +16,8 @@ interface AdminEmailHubProps {
   initialDate?: string;
   initialReason?: string;
 }
+
+const MAX_SEND_LOOPS = 80;
 
 export function AdminEmailHub({
   initialTemplateId,
@@ -41,6 +43,7 @@ export function AdminEmailHub({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const initialized = useRef(false);
 
   const selected = useMemo(
     () => templates.find((template) => template.id === templateId),
@@ -64,17 +67,18 @@ export function AdminEmailHub({
       setTemplates(data.templates);
       setCampaigns(data.campaigns);
       setEmailConfigured(Boolean(data.emailConfigured));
-      const preferred =
-        data.templates.find(
-          (template: EmailTemplateSample) => template.id === initialTemplateId,
-        ) || data.templates[0];
-      if (preferred) {
-        setTemplateId(preferred.id);
-        setSubject(preferred.subject);
-        setBody(preferred.body);
-        setAudience(
-          initialDate ? "closure" : preferred.defaultAudience,
-        );
+      if (!initialized.current) {
+        const preferred =
+          data.templates.find(
+            (template: EmailTemplateSample) => template.id === initialTemplateId,
+          ) || data.templates[0];
+        if (preferred) {
+          setTemplateId(preferred.id);
+          setSubject(preferred.subject);
+          setBody(preferred.body);
+          setAudience(initialDate ? "closure" : preferred.defaultAudience);
+        }
+        initialized.current = true;
       }
     } else {
       setError(data.error ?? "Could not load email hub");
@@ -134,8 +138,13 @@ export function AdminEmailHub({
     const params = new URLSearchParams({ audience });
     if (closureDate) params.set("date", closureDate);
     fetch(`/api/admin/email-hub/audience?${params}`)
-      .then((res) => res.json())
-      .then((data) => {
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          setRecipientCount(0);
+          setSample([]);
+          return;
+        }
         setRecipientCount(data.count ?? 0);
         setSample(data.sample ?? []);
       })
@@ -144,6 +153,63 @@ export function AdminEmailHub({
         setSample([]);
       });
   }, [audience, closureDate]);
+
+  async function refreshCampaigns() {
+    const hub = await fetch("/api/admin/email-hub");
+    const hubData = await hub.json();
+    if (hub.ok) setCampaigns(hubData.campaigns);
+  }
+
+  async function sendBatches(start: {
+    campaign: EmailCampaign;
+    remaining: number;
+  }) {
+    let data = start;
+    let loops = 0;
+    let lastRemaining = data.remaining;
+    let stagnant = 0;
+    while (data.remaining > 0) {
+      loops += 1;
+      if (loops > MAX_SEND_LOOPS) {
+        throw new Error(
+          "Sending paused. Use Resume on the campaign below to continue.",
+        );
+      }
+      setMessage(
+        `Sending… ${data.campaign.sentCount + data.campaign.failedCount + data.campaign.skippedCount} of ${data.campaign.totalCount}`,
+      );
+      const res = await fetch("/api/admin/email-hub/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ campaignId: data.campaign.id }),
+      });
+      const payload = (await res.json()) as {
+        campaign?: EmailCampaign;
+        remaining?: number;
+        error?: string;
+      };
+      if (!res.ok || !payload.campaign) {
+        throw new Error(payload.error ?? "Send failed");
+      }
+      data = {
+        campaign: payload.campaign,
+        remaining: payload.remaining ?? 0,
+      };
+      if (data.remaining >= lastRemaining) {
+        stagnant += 1;
+        if (stagnant >= 3) {
+          throw new Error(
+            "Sending paused. Use Resume on the campaign below to continue.",
+          );
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 800));
+      } else {
+        stagnant = 0;
+      }
+      lastRemaining = data.remaining;
+    }
+    return data;
+  }
 
   async function sendTest() {
     setBusy(true);
@@ -166,9 +232,17 @@ export function AdminEmailHub({
   }
 
   async function sendCampaign() {
+    const audienceLabel =
+      audience === "closure"
+        ? `guests booked on ${closureDate || "the selected date"}`
+        : "past diners";
     if (
       !confirm(
-        `Send this email to ${recipientCount} recipient${recipientCount === 1 ? "" : "s"}?`,
+        `Send this ${audience === "marketing" ? "marketing email" : "closure notice"} to ${recipientCount} ${audienceLabel}?${
+          audience === "marketing"
+            ? " Each marketing email includes an unsubscribe link."
+            : " Closure mail is a service message, including guests who unsubscribed from news."
+        }`,
       )
     ) {
       return;
@@ -177,35 +251,47 @@ export function AdminEmailHub({
     setError("");
     setMessage("Sending…");
     try {
-      let res = await fetch("/api/admin/email-hub/send", {
+      const res = await fetch("/api/admin/email-hub/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(draft),
       });
-      let data = await res.json();
+      const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Send failed");
 
-      while (data.remaining > 0) {
-        setMessage(
-          `Sending… ${data.campaign.sentCount + data.campaign.failedCount + data.campaign.skippedCount} of ${data.campaign.totalCount}`,
-        );
-        res = await fetch("/api/admin/email-hub/send", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ campaignId: data.campaign.id }),
-        });
-        data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Send failed");
-      }
-
+      const finished = data.remaining > 0 ? await sendBatches(data) : data;
       setMessage(
-        `Finished: ${data.campaign.sentCount} sent, ${data.campaign.failedCount} failed, ${data.campaign.skippedCount} skipped.`,
+        `Finished: ${finished.campaign.sentCount} sent, ${finished.campaign.failedCount} failed, ${finished.campaign.skippedCount} skipped.`,
       );
-      const hub = await fetch("/api/admin/email-hub");
-      const hubData = await hub.json();
-      if (hub.ok) setCampaigns(hubData.campaigns);
+      await refreshCampaigns();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Send failed");
+      await refreshCampaigns();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resumeCampaign(campaign: EmailCampaign, retry = false) {
+    setBusy(true);
+    setError("");
+    setMessage(retry ? "Retrying failed sends…" : "Resuming…");
+    try {
+      const res = await fetch("/api/admin/email-hub/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ campaignId: campaign.id, retry }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Send failed");
+      const finished = data.remaining > 0 ? await sendBatches(data) : data;
+      setMessage(
+        `Finished: ${finished.campaign.sentCount} sent, ${finished.campaign.failedCount} failed, ${finished.campaign.skippedCount} skipped.`,
+      );
+      await refreshCampaigns();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Send failed");
+      await refreshCampaigns();
     } finally {
       setBusy(false);
     }
@@ -214,6 +300,13 @@ export function AdminEmailHub({
   if (loading) {
     return <p className="text-xl text-muted">Loading email hub…</p>;
   }
+
+  const canSendCampaign =
+    emailConfigured &&
+    recipientCount > 0 &&
+    Boolean(subject.trim()) &&
+    Boolean(body.trim()) &&
+    (audience !== "closure" || Boolean(closureDate));
 
   return (
     <div className="space-y-8">
@@ -361,7 +454,7 @@ export function AdminEmailHub({
           <p className="text-base text-muted">
             {recipientCount} recipient{recipientCount === 1 ? "" : "s"}
             {sample.length > 0
-              ? ` · e.g. ${sample.map((item) => item.email).join(", ")}`
+              ? ` · e.g. ${sample.map((item) => item.name).join(", ")}`
               : ""}
           </p>
 
@@ -369,29 +462,19 @@ export function AdminEmailHub({
             <Button
               type="button"
               variant="outline"
-              disabled={busy}
+              disabled={busy || !emailConfigured || !subject.trim() || !body.trim()}
               onClick={sendTest}
             >
               Send test to staff
             </Button>
             <Button
               type="button"
-              disabled={busy || recipientCount === 0}
+              disabled={busy || !canSendCampaign}
               onClick={sendCampaign}
             >
               {busy ? "Working…" : "Send campaign"}
             </Button>
           </div>
-          {error && (
-            <p className="border border-red-800/40 bg-red-950/25 px-5 py-3 text-lg text-red-200">
-              {error}
-            </p>
-          )}
-          {message && (
-            <p className="border border-gold/25 bg-surface-alt/80 px-5 py-3 text-lg text-foreground">
-              {message}
-            </p>
-          )}
         </div>
 
         <div className="luxury-card overflow-hidden p-0">
@@ -405,6 +488,7 @@ export function AdminEmailHub({
             <iframe
               title="Email preview"
               srcDoc={previewHtml}
+              sandbox=""
               className="h-[720px] w-full bg-[#0f0d0b]"
             />
           ) : (
@@ -439,12 +523,35 @@ export function AdminEmailHub({
                       : "Past diners"}
                   </p>
                 </div>
-                <p className="text-base text-muted">
-                  {campaign.sentCount}/{campaign.totalCount} sent ·{" "}
-                  <span className="capitalize text-foreground">
-                    {campaign.status}
-                  </span>
-                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="text-base text-muted">
+                    {campaign.sentCount}/{campaign.totalCount} sent ·{" "}
+                    <span className="capitalize text-foreground">
+                      {campaign.status}
+                    </span>
+                  </p>
+                  {campaign.status === "sending" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy || !emailConfigured}
+                      onClick={() => resumeCampaign(campaign)}
+                    >
+                      Resume
+                    </Button>
+                  )}
+                  {(campaign.status === "failed" ||
+                    campaign.status === "partial") && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy || !emailConfigured}
+                      onClick={() => resumeCampaign(campaign, true)}
+                    >
+                      Retry failed
+                    </Button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

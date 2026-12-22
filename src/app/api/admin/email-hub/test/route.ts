@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
 import { resolveStaffNotificationEmail } from "@/lib/notifications/config";
 import { sendTestCampaignEmail } from "@/lib/email-hub/send";
-import type { EmailAudienceKind } from "@/lib/email-hub/types";
+import {
+  isValidEmailAddress,
+  parseCampaignDraft,
+} from "@/lib/email-hub/validate";
 
 export async function POST(request: NextRequest) {
   if (!(await isAdminAuthenticated())) {
@@ -10,27 +13,23 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
+    const body = (await request.json()) as Record<string, unknown>;
+    const draft = parseCampaignDraft(body, { requireCopy: true });
     const to =
       String(body.to ?? "").trim() || resolveStaffNotificationEmail();
-    const result = await sendTestCampaignEmail(
-      {
-        templateId: String(body.templateId ?? "blank"),
-        subject: String(body.subject ?? ""),
-        body: String(body.body ?? ""),
-        audience: (body.audience as EmailAudienceKind) || "marketing",
-        closureDate: body.closureDate || undefined,
-        reason: body.reason || undefined,
-        reopenDate: body.reopenDate || undefined,
-        offer: body.offer || undefined,
-      },
-      to,
-    );
+    if (!isValidEmailAddress(to)) {
+      return NextResponse.json(
+        { error: "Enter a valid test email address" },
+        { status: 400 },
+      );
+    }
+    const result = await sendTestCampaignEmail(draft, to);
 
     if (!result.ok) {
+      const status = result.error?.includes("required") ? 400 : 502;
       return NextResponse.json(
         { ok: false, error: result.error, recipient: to },
-        { status: 502 },
+        { status },
       );
     }
 
@@ -40,10 +39,9 @@ export async function POST(request: NextRequest) {
       message: `Test email sent to ${to}`,
     });
   } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to send test email";
     console.error("[admin/email-hub/test:POST]", error);
-    return NextResponse.json(
-      { error: "Failed to send test email" },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }

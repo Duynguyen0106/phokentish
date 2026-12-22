@@ -17,7 +17,12 @@ export type EmailCampaignStatus =
   | "partial"
   | "failed";
 
-export type EmailSendStatus = "pending" | "sent" | "failed" | "skipped";
+export type EmailSendStatus =
+  | "pending"
+  | "sending"
+  | "sent"
+  | "failed"
+  | "skipped";
 
 export interface EmailTemplateSample {
   id: EmailTemplateId;

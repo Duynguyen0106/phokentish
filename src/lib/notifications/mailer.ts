@@ -13,18 +13,21 @@ export type SendEmailResult =
   | { ok: true; provider: "resend" | "smtp" }
   | { ok: false; error: string; provider: "resend" | "smtp" | "none" };
 
+export interface SendEmailInput {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  headers?: Record<string, string>;
+}
+
 function getResendClient(): Resend | null {
   const key = resolveResendApiKey();
   if (!key) return null;
   return new Resend(key);
 }
 
-async function sendViaResend(input: {
-  to: string;
-  subject: string;
-  html: string;
-  text: string;
-}): Promise<SendEmailResult> {
+async function sendViaResend(input: SendEmailInput): Promise<SendEmailResult> {
   const resend = getResendClient();
   if (!resend) {
     return { ok: false, error: "Resend API key not configured", provider: "resend" };
@@ -36,6 +39,7 @@ async function sendViaResend(input: {
     subject: input.subject,
     html: input.html,
     text: input.text,
+    headers: input.headers,
   });
 
   if (error) {
@@ -45,12 +49,7 @@ async function sendViaResend(input: {
   return { ok: true, provider: "resend" };
 }
 
-async function sendViaSmtp(input: {
-  to: string;
-  subject: string;
-  html: string;
-  text: string;
-}): Promise<SendEmailResult> {
+async function sendViaSmtp(input: SendEmailInput): Promise<SendEmailResult> {
   if (!isSmtpConfigured()) {
     return {
       ok: false,
@@ -77,6 +76,7 @@ async function sendViaSmtp(input: {
       subject: input.subject,
       html: input.html,
       text: input.text,
+      headers: input.headers,
     });
     return { ok: true, provider: "smtp" };
   } catch (error) {
@@ -86,12 +86,9 @@ async function sendViaSmtp(input: {
   }
 }
 
-export async function sendTransactionalEmail(input: {
-  to: string;
-  subject: string;
-  html: string;
-  text: string;
-}): Promise<SendEmailResult> {
+export async function sendTransactionalEmail(
+  input: SendEmailInput,
+): Promise<SendEmailResult> {
   if (!isEmailConfigured()) {
     return {
       ok: false,
