@@ -14,6 +14,7 @@ import { AdminBookingEdit } from "@/components/admin/AdminBookingEdit";
 import { AdminConfirmationEmailModal } from "@/components/admin/AdminConfirmationEmailModal";
 import { AdminCalendar } from "@/components/admin/AdminCalendar";
 import { AdminCustomers } from "@/components/admin/AdminCustomers";
+import { AdminEmailHub } from "@/components/admin/AdminEmailHub";
 import { AdminNotifications } from "@/components/admin/AdminNotifications";
 import { AdminSettings } from "@/components/admin/AdminSettings";
 import { AdminHelp } from "@/components/admin/AdminHelp";
@@ -51,6 +52,7 @@ const ADMIN_VIEWS: AdminView[] = [
   "rota",
   "settings",
   "notifications",
+  "email-hub",
   "reports",
 ];
 
@@ -68,13 +70,30 @@ interface AdminDashboardProps {
 export function AdminDashboard({ initialTab }: AdminDashboardProps) {
   const router = useRouter();
   const [view, setView] = useState<AdminView>(() => parseAdminView(initialTab));
+  const [emailHubDate, setEmailHubDate] = useState<string | undefined>();
+  const [emailHubReason, setEmailHubReason] = useState<string | undefined>();
+  const [emailHubTemplate, setEmailHubTemplate] = useState<string | undefined>();
 
   function handleViewChange(next: AdminView) {
     setView(next);
+    if (next !== "email-hub") {
+      setEmailHubDate(undefined);
+      setEmailHubReason(undefined);
+      setEmailHubTemplate(undefined);
+    }
     router.replace(`/admin?tab=${next}`, { scroll: false });
+  }
+
+  function openClosureEmail(date: string, reason?: string) {
+    setEmailHubDate(date);
+    setEmailHubReason(reason);
+    setEmailHubTemplate("closure-day");
+    setView("email-hub");
+    router.replace(`/admin?tab=email-hub`, { scroll: false });
   }
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [statusFilter, setStatusFilter] = useState<BookingStatus | "">("");
   const [search, setSearch] = useState("");
@@ -85,10 +104,11 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
   const [emailBooking, setEmailBooking] = useState<Booking | null>(null);
   const [bookingsLayout, setBookingsLayout] = useState<
     "list" | "day" | "week"
-  >("list");
+  >("week");
 
   const fetchBookings = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     const params = new URLSearchParams();
     if (bookingsLayout === "week") {
       const anchor = parse(date, "yyyy-MM-dd", new Date());
@@ -100,10 +120,25 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
       params.set("date", date);
     }
     if (statusFilter) params.set("status", statusFilter);
-    const res = await fetch(`/api/admin/bookings?${params}`);
-    const data = await res.json();
-    if (res.ok) setBookings(data.bookings);
-    setLoading(false);
+    try {
+      const res = await fetch(`/api/admin/bookings?${params}`);
+      const data = await res.json();
+      if (res.status === 401) {
+        window.location.href = "/admin/login";
+        return;
+      }
+      if (!res.ok) {
+        setBookings([]);
+        setLoadError(data.error ?? "Failed to load bookings");
+        return;
+      }
+      setBookings(data.bookings ?? []);
+    } catch {
+      setBookings([]);
+      setLoadError("Failed to load bookings");
+    } finally {
+      setLoading(false);
+    }
   }, [date, statusFilter, bookingsLayout]);
 
   useEffect(() => {
@@ -194,7 +229,13 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
       ) : view === "customers" ? (
         <AdminCustomers />
       ) : view === "blackouts" ? (
-        <AdminBlackouts />
+        <AdminBlackouts onEmailGuests={openClosureEmail} />
+      ) : view === "email-hub" ? (
+        <AdminEmailHub
+          initialTemplateId={emailHubTemplate}
+          initialDate={emailHubDate}
+          initialReason={emailHubReason}
+        />
       ) : view === "rota" ? (
         <AdminRota />
       ) : view === "settings" ? (
@@ -208,10 +249,11 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 className="font-display text-4xl font-normal text-foreground">
-                Today&apos;s service
+                Bookings
               </h2>
               <p className="mt-2 text-xl text-muted">
-                Manage reservations, seating, and walk-ins
+                Manage reservations, seating, and walk-ins. Defaults to this
+                week — change the date or switch to List for one day.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -326,9 +368,24 @@ export function AdminDashboard({ initialTab }: AdminDashboardProps) {
                   onSelect={setSelected}
                   onAnchorChange={setDate}
                 />
+              ) : loadError ? (
+                <div className="luxury-card space-y-4 px-8 py-12 text-center">
+                  <p className="text-xl text-red-200">{loadError}</p>
+                  <Button type="button" variant="outline" onClick={() => void fetchBookings()}>
+                    Try again
+                  </Button>
+                </div>
               ) : filteredBookings.length === 0 ? (
-                <div className="luxury-card px-8 py-16 text-center text-xl text-muted">
-                  No bookings match your filters
+                <div className="luxury-card space-y-3 px-8 py-16 text-center text-muted">
+                  <p className="text-xl text-foreground">
+                    {search.trim()
+                      ? "No bookings match your search"
+                      : `No bookings on ${format(parse(date, "yyyy-MM-dd", new Date()), "EEE d MMM yyyy")}`}
+                  </p>
+                  <p className="text-base">
+                    Bookings are shown for the selected date only. Change the
+                    date above, or switch to Week, to see other reservations.
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-4">

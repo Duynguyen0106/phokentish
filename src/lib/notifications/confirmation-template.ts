@@ -23,8 +23,8 @@ export interface ConfirmationEmailContext {
   confirmationUrl: string;
 }
 
-function escapeHtml(value: string): string {
-  return value
+function escapeHtml(value: string | undefined | null): string {
+  return String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -34,7 +34,7 @@ function escapeHtml(value: string): string {
 function siteBaseUrl(): string {
   return (
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
-    "https://phokentish.vercel.app"
+    "https://phokentishtown.com"
   );
 }
 
@@ -69,7 +69,7 @@ export function buildConfirmationEmailContext(
     dateTime: formatBookingDateTime(booking.date, booking.time),
     partySize: booking.partySize,
     partyLabel: booking.partySize === 1 ? "1 guest" : `${booking.partySize} guests`,
-    seating: SEATING_LABELS[booking.seatingPreference],
+    seating: SEATING_LABELS[booking.seatingPreference] || "No preference",
     specialRequests: booking.specialRequests?.trim() || undefined,
     confirmationUrl: `${baseUrl}/book/confirmation?ref=${encodeURIComponent(booking.referenceCode)}`,
   };

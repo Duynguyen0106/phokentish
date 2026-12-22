@@ -1,6 +1,6 @@
 /**
  * Supabase is optional. Without env vars the admin/booking stores use local JSON.
- * For production on Vercel, set NEXT_PUBLIC_SUPABASE_URL + keys (see .env.example).
+ * Optional legacy backend — set NEXT_PUBLIC_SUPABASE_URL + keys (see .env.example).
  */
 export const DEFAULT_SUPABASE_URL = "";
 

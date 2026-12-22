@@ -30,7 +30,7 @@ export function buildRestaurantNotificationEmail(booking: Booking): {
   text: string;
 } {
   const location = getLocation(booking.locationSlug)!;
-  const seating = SEATING_LABELS[booking.seatingPreference];
+  const seating = SEATING_LABELS[booking.seatingPreference] || "No preference";
   const dateTime = formatBookingDateTime(booking);
 
   const subject = `New booking — ${location.shortName} · ${booking.referenceCode}`;
@@ -73,7 +73,7 @@ export function buildReminderEmail(booking: Booking): {
   text: string;
 } {
   const location = getLocation(booking.locationSlug)!;
-  const seating = SEATING_LABELS[booking.seatingPreference];
+  const seating = SEATING_LABELS[booking.seatingPreference] || "No preference";
   const dateTime = formatBookingDateTime(booking);
 
   const daily = isDailyReminderMode();
@@ -156,7 +156,7 @@ Pho Kentish`;
 
 export function buildConfirmationSms(booking: Booking): string {
   const location = getLocation(booking.locationSlug)!;
-  const seating = SEATING_LABELS[booking.seatingPreference];
+  const seating = SEATING_LABELS[booking.seatingPreference] || "No preference";
   const [hours, minutes] = booking.time.split(":");
   const hour = parseInt(hours, 10);
   const ampm = hour >= 12 ? "pm" : "am";
@@ -167,7 +167,7 @@ export function buildConfirmationSms(booking: Booking): string {
 
 export function buildReminderSms(booking: Booking): string {
   const location = getLocation(booking.locationSlug)!;
-  const seating = SEATING_LABELS[booking.seatingPreference];
+  const seating = SEATING_LABELS[booking.seatingPreference] || "No preference";
   const [hours, minutes] = booking.time.split(":");
   const hour = parseInt(hours, 10);
   const ampm = hour >= 12 ? "pm" : "am";

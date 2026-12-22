@@ -37,11 +37,16 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const booking = await createBooking({
       ...body,
+      email: String(body.email ?? "").trim() || "walkin@phokentishtown.com",
       source: body.source ?? "phone",
     });
 
     if (body.sendConfirmation !== false) {
-      await sendBookingConfirmation(booking);
+      try {
+        await sendBookingConfirmation(booking);
+      } catch (notifyError) {
+        console.error("[admin/bookings:notify]", notifyError);
+      }
     }
 
     return NextResponse.json({ booking });

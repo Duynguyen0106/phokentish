@@ -2,6 +2,8 @@ import { promises as fs } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
 import { getDataDir } from "./data-dir";
+import { getD1 } from "./d1";
+import { ensureEmailHubSchema } from "./email-hub-store";
 import {
   createServerClient,
   isSupabaseConfigured,
@@ -12,7 +14,9 @@ export type NotificationType =
   | "confirmation"
   | "reminder"
   | "cancellation"
-  | "staff";
+  | "staff"
+  | "marketing"
+  | "closure";
 export type NotificationStatus = "sent" | "failed" | "skipped";
 
 export interface NotificationLogEntry {
@@ -86,6 +90,35 @@ export async function logNotification(input: {
     createdAt: new Date().toISOString(),
   };
 
+  const db = await getD1();
+  if (db) {
+    try {
+      await ensureEmailHubSchema(db);
+      await db
+        .prepare(
+          `INSERT INTO notification_log (
+            id, booking_id, reference_code, channel, type, recipient,
+            status, error_message, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          entry.id,
+          entry.bookingId ?? null,
+          entry.referenceCode ?? null,
+          entry.channel,
+          entry.type,
+          entry.recipient,
+          entry.status,
+          entry.error ?? null,
+          entry.createdAt,
+        )
+        .run();
+      return;
+    } catch (error) {
+      console.error("[notification-log:d1]", error);
+    }
+  }
+
   if (isSupabaseConfigured()) {
     const supabase = createServerClient();
     const { error } = await supabase.from("notification_log").insert({
@@ -115,6 +148,22 @@ export async function logNotification(input: {
 }
 
 export async function listNotificationLog(limit = 100): Promise<NotificationLogEntry[]> {
+  const db = await getD1();
+  if (db) {
+    try {
+      await ensureEmailHubSchema(db);
+      const { results } = await db
+        .prepare(
+          `SELECT * FROM notification_log ORDER BY created_at DESC LIMIT ?`,
+        )
+        .bind(limit)
+        .all<Record<string, unknown>>();
+      return (results ?? []).map(mapRow);
+    } catch (error) {
+      console.error("[notification-log:d1:list]", error);
+    }
+  }
+
   if (isSupabaseConfigured()) {
     const supabase = createServerClient();
     const { data, error } = await supabase

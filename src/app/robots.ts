@@ -5,7 +5,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
+      disallow: ["/admin", "/unsubscribe", "/api/"],
     },
-    sitemap: "https://phokentish.com/sitemap.xml",
+    sitemap: "https://phokentishtown.com/sitemap.xml",
   };
 }
